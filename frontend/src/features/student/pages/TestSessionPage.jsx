@@ -194,7 +194,11 @@ export function TestSessionPage() {
     if (!testData?.attempt_id || submitting) return;
     setSubmitting(true);
     setShowSubmitModal(false);
-    submitTest();
+    // Jitter ngẫu nhiên 0-2.5s để dãn đều các request auto-submit khi cả lớp hết giờ cùng lúc
+    const jitterMs = Math.floor(Math.random() * 2500);
+    setTimeout(() => {
+      submitTest();
+    }, jitterMs);
   }, [testData, submitting, answers]);
 
   const submitTest = async () => {

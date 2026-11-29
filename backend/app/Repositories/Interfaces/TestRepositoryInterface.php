@@ -21,5 +21,7 @@ interface TestRepositoryInterface
     public function createAttempt(int $userId, int $testId);
     public function updateAttempt(int $attemptId, array $data);
     public function createAnswer(int $attemptId, int $questionId, mixed $answer, bool $isCorrect, float $score = 0.0, ?array $questionSnapshot = null);
+    public function bulkUpsertAnswers(array $rows): void;
+    public function forgetTestCache(int $testId): void;
     public function getAttemptWithAnswers(int $attemptId);
 }

@@ -278,8 +278,8 @@ class TestService
                 ];
             }
 
-            // Nếu hết giờ
-            if ($attempt->isExpired()) {
+            // Cho phép grace period 10s để hỗ trợ Auto-submit Jitter khi hết giờ
+            if ($attempt->expired_at && $attempt->expired_at->copy()->addSeconds(10)->isPast()) {
                 if ($attempt->status !== TestAttempt::STATUS_EXPIRED) {
                     $this->expireAttempt($attemptId);
                 }
@@ -293,6 +293,8 @@ class TestService
             $totalScore = 0;
             $maxScore = 0;
             $results = [];
+            $answerRows = [];
+            $now = now();
 
             foreach ($attempt->test->questions as $question) {
 
@@ -300,37 +302,19 @@ class TestService
                 $questionMaxScore = $question->pivot->score ?? 1;
                 $maxScore += $questionMaxScore;
 
-                $questionData = $question->toArray();
-                if (in_array($question->type, ['mcq', 'multiple_choice']) && !empty($attempt->option_orders[$questionId])) {
-                    $orderMap = array_flip($attempt->option_orders[$questionId]);
-                    $options = $this->normalizeOptions($questionData['data']['options'] ?? []);
-                    usort($options, fn($a, $b) => ($orderMap[$a['id']] ?? 999) <=> ($orderMap[$b['id']] ?? 999));
-                    if (isset($questionData['data']) && is_array($questionData['data'])) {
-                        $questionData['data']['options'] = $options;
-                    }
-                }
-
-                $snapshot = [
-                    'id' => $question->id,
-                    'scope' => $question->scope,
-                    'type' => $question->type,
-                    'content' => $question->content,
-                    'data' => $questionData['data'] ?? $question->data,
-                    'media_image' => $question->media_image,
-                    'media_audio' => $question->media_audio,
-                    'explanation' => $question->explanation,
-                    'max_score' => $questionMaxScore,
-                ];
+                $snapshot = $this->buildQuestionSnapshot($question, $attempt->option_orders[$questionId] ?? null, $questionMaxScore);
 
                 if (!array_key_exists($questionId, $answers)) {
-                    $this->testRepository->createAnswer(
-                        $attemptId,
-                        $questionId,
-                        null,
-                        false,
-                        0,
-                        $snapshot
-                    );
+                    $answerRows[] = [
+                        'attempt_id' => $attemptId,
+                        'question_id' => $questionId,
+                        'answer' => null,
+                        'is_correct' => false,
+                        'score' => 0,
+                        'question_snapshot' => json_encode($snapshot),
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
 
                     $results[] = [
                         'question_id' => $questionId,
@@ -356,14 +340,16 @@ class TestService
                     $answer
                 );
 
-                $this->testRepository->createAnswer(
-                    $attemptId,
-                    $questionId,
-                    $answer,
-                    $isCorrect,
-                    $score,
-                    $snapshot
-                );
+                $answerRows[] = [
+                    'attempt_id' => $attemptId,
+                    'question_id' => $questionId,
+                    'answer' => $answer === null ? null : json_encode($answer),
+                    'is_correct' => $isCorrect,
+                    'score' => $score,
+                    'question_snapshot' => json_encode($snapshot),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
 
                 $totalScore += $score * $questionMaxScore;
 
@@ -374,6 +360,8 @@ class TestService
                     'max_score' => $questionMaxScore,
                 ];
             }
+
+            $this->testRepository->bulkUpsertAnswers($answerRows);
 
             $percentageScore =
                 $maxScore > 0
@@ -657,33 +645,14 @@ class TestService
 
         $totalScore = 0;
         $maxScore = 0;
+        $answerRows = [];
+        $now = now();
 
         foreach ($attempt->test->questions as $question) {
             $questionMaxScore = $question->pivot->score ?? 1;
             $maxScore += $questionMaxScore;
 
-            $questionData = $question->toArray();
-            if (in_array($question->type, ['mcq', 'multiple_choice']) && !empty($attempt->option_orders[$question->id])) {
-                $orderMap = array_flip($attempt->option_orders[$question->id]);
-                $options = $this->normalizeOptions($questionData['data']['options'] ?? []);
-                usort($options, fn($a, $b) => ($orderMap[$a['id']] ?? 999) <=> ($orderMap[$b['id']] ?? 999));
-                if (isset($questionData['data']) && is_array($questionData['data'])) {
-                    $questionData['data']['options'] = $options;
-                }
-            }
-
-            $snapshot = [
-                'id' => $question->id,
-                'scope' => $question->scope,
-                'type' => $question->type,
-                'content' => $question->content,
-                'data' => $questionData['data'] ?? $question->data,
-                'media_image' => $question->media_image,
-                'media_audio' => $question->media_audio,
-                'explanation' => $question->explanation,
-                'max_score' => $questionMaxScore,
-            ];
-
+            $snapshot = $this->buildQuestionSnapshot($question, $attempt->option_orders[$question->id] ?? null, $questionMaxScore);
             $existingAnswer = $attempt->answers->firstWhere('question_id', $question->id);
 
             if ($existingAnswer) {
@@ -697,26 +666,35 @@ class TestService
                     $question->toArray(),
                     $existingAnswer->answer
                 );
-                $existingAnswer->is_correct = $isCorrect;
-                $existingAnswer->score = $score;
-                $existingAnswer->question_snapshot = $snapshot;
-                if ($existingAnswer->answer === null) {
-                    $existingAnswer->answer = [];
-                }
-                $existingAnswer->save();
+                $ansValue = $existingAnswer->answer === null ? [] : $existingAnswer->answer;
+
+                $answerRows[] = [
+                    'attempt_id' => $attemptId,
+                    'question_id' => $question->id,
+                    'answer' => json_encode($ansValue),
+                    'is_correct' => $isCorrect,
+                    'score' => $score,
+                    'question_snapshot' => json_encode($snapshot),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
 
                 $totalScore += $score * $questionMaxScore;
             } else {
-                $this->testRepository->createAnswer(
-                    $attemptId,
-                    $question->id,
-                    null,
-                    false,
-                    0,
-                    $snapshot
-                );
+                $answerRows[] = [
+                    'attempt_id' => $attemptId,
+                    'question_id' => $question->id,
+                    'answer' => null,
+                    'is_correct' => false,
+                    'score' => 0,
+                    'question_snapshot' => json_encode($snapshot),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
         }
+
+        $this->testRepository->bulkUpsertAnswers($answerRows);
 
         $totalPoints = $maxScore > 0 ? $maxScore : $attempt->test->questions->sum(fn($q) => $q->pivot->score ?? 1);
         $percentageScore = $totalPoints > 0 ? ($totalScore / $totalPoints) * 100 : 0;
@@ -728,6 +706,31 @@ class TestService
             'earned_points' => round($totalScore, 2),
             'total_points' => round($totalPoints, 2),
         ]);
+    }
+
+    private function buildQuestionSnapshot($question, ?array $optionOrder, float $maxScore): array
+    {
+        $questionData = $question->toArray();
+        if (in_array($question->type, ['mcq', 'multiple_choice']) && !empty($optionOrder)) {
+            $orderMap = array_flip($optionOrder);
+            $options = $this->normalizeOptions($questionData['data']['options'] ?? []);
+            usort($options, fn($a, $b) => ($orderMap[$a['id']] ?? 999) <=> ($orderMap[$b['id']] ?? 999));
+            if (isset($questionData['data']) && is_array($questionData['data'])) {
+                $questionData['data']['options'] = $options;
+            }
+        }
+
+        return [
+            'id' => $question->id,
+            'scope' => $question->scope,
+            'type' => $question->type,
+            'content' => $question->content,
+            'data' => $questionData['data'] ?? $question->data,
+            'media_image' => $question->media_image,
+            'media_audio' => $question->media_audio,
+            'explanation' => $question->explanation,
+            'max_score' => $maxScore,
+        ];
     }
 
     public function normalizeOptions(mixed $rawOptions): array
@@ -770,6 +773,8 @@ class TestService
     {
         $test = $this->testRepository->getTestWithQuestions($attempt->test_id);
 
+        $attemptDirty = false;
+
         // 1. Question order handling (Shuffle questions if enabled)
         $testQuestions = $test->questions;
         if (!empty($attempt->question_order) && is_array($attempt->question_order)) {
@@ -782,7 +787,7 @@ class TestService
                 $testQuestions = $testQuestions->sortBy(fn($q) => $q->pivot->order_index ?? $q->order_index ?? $q->id)->values();
             }
             $attempt->question_order = $testQuestions->pluck('id')->values()->all();
-            $attempt->save();
+            $attemptDirty = true;
         }
 
         // 2. Options order handling (Shuffle options if enabled)
@@ -827,6 +832,10 @@ class TestService
 
         if ($optionOrdersModified) {
             $attempt->option_orders = $optionOrders;
+            $attemptDirty = true;
+        }
+
+        if ($attemptDirty) {
             $attempt->save();
         }
 

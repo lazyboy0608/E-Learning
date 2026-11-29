@@ -76,21 +76,29 @@ foreach ($port in $portsToCheck) {
     }
 }
 
-# Dung container Docker MinIO neu docker service dang chay
+# Dung container Docker MinIO & Redis neu docker service dang chay
 $dockerService = Get-Service com.docker.service -ErrorAction SilentlyContinue
 if ($dockerService -and $dockerService.Status -eq 'Running') {
-    try {
-        $dockerPs = & docker ps --filter "name=smartedu-minio" --format "{{.Names}}" 2>$null
-        if ($dockerPs -match "smartedu-minio") {
-            & docker stop smartedu-minio 2>$null | Out-Null
-            Write-Host "  -> Da dung Docker container: smartedu-minio" -ForegroundColor Green
-            $killedCount++
-        }
-    } catch {}
+    foreach ($containerName in @("smartedu-minio", "smartedu-redis")) {
+        try {
+            $dockerPs = & docker ps --filter "name=$containerName" --format "{{.Names}}" 2>$null
+            if ($dockerPs -match $containerName) {
+                & docker stop $containerName 2>$null | Out-Null
+                Write-Host "  -> Da dung Docker container: $containerName" -ForegroundColor Green
+                $killedCount++
+            }
+        } catch {}
+    }
+}
+
+# Xoa file httpd.pid neu con sot
+$httpdPidFile = Join-Path $PROJECT_ROOT "backend\storage\logs\httpd.pid"
+if (Test-Path $httpdPidFile) {
+    Remove-Item $httpdPidFile -Force -ErrorAction SilentlyContinue
 }
 
 # ============================================================================
-# Cach 3: Don dep cac cua so cmd chay Laravel/Reverb/Vite/MinIO
+# Cach 3: Don dep cac cua so cmd chay Laravel/Apache/Reverb/Vite/MinIO
 # ============================================================================
 Write-Host ""
 Write-Host "[3/3] Dang quet va tat cac tien trinh cmd lien quan..." -ForegroundColor Yellow
@@ -99,7 +107,7 @@ $cmdProcs = Get-Process -Name "cmd" -ErrorAction SilentlyContinue
 foreach ($cmd in $cmdProcs) {
     try {
         $title = $cmd.MainWindowTitle
-        if ($title -match "Laravel Backend|Reverb WebSocket|React Frontend|MinIO Storage") {
+        if ($title -match "Laravel Backend|Apache Multi-Threaded Backend|Reverb WebSocket|React Frontend|MinIO Storage") {
             Stop-Process -Id $cmd.Id -Force -ErrorAction SilentlyContinue
             Write-Host "  -> Da tat cua so cmd: $title (PID: $($cmd.Id))" -ForegroundColor Green
             $killedCount++

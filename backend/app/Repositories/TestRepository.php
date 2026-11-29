@@ -14,6 +14,7 @@ use App\Notifications\NewAssignmentForStudentNotification;
 use App\Events\NotificationCreated;
 use App\Repositories\Interfaces\TestRepositoryInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\Model;
 
 class TestRepository implements TestRepositoryInterface
@@ -105,11 +106,18 @@ class TestRepository implements TestRepositoryInterface
 
     public function getTestWithQuestions(int $id): Model
     {
-        return Test::with([
-            'subject',
-            'creator',
-            'questions'
-        ])->findOrFail($id);
+        return Cache::remember("test_with_questions_{$id}", 600, function () use ($id) {
+            return Test::with([
+                'subject',
+                'creator',
+                'questions'
+            ])->findOrFail($id);
+        });
+    }
+
+    public function forgetTestCache(int $testId): void
+    {
+        Cache::forget("test_with_questions_{$testId}");
     }
 
     public function getAvailableTestsForUser(int $userId): Collection {
@@ -274,13 +282,19 @@ class TestRepository implements TestRepositoryInterface
             $test->questions()->sync($questions);
         }
 
+        $this->forgetTestCache($id);
+
         return $test->load(['subject', 'creator', 'questions']);
     }
 
     public function deleteTest(int $id): bool
     {
         $test = Test::findOrFail($id);
-        return $test->delete();
+        $deleted = $test->delete();
+        if ($deleted) {
+            $this->forgetTestCache($id);
+        }
+        return $deleted;
     }
 
     public function createAttempt(int $userId, int $testId): Model
@@ -342,6 +356,19 @@ class TestRepository implements TestRepositoryInterface
                 'question_id' => $questionId,
             ],
             $payload
+        );
+    }
+
+    public function bulkUpsertAnswers(array $rows): void
+    {
+        if (empty($rows)) {
+            return;
+        }
+
+        TestAnswer::upsert(
+            $rows,
+            ['attempt_id', 'question_id'],
+            ['answer', 'is_correct', 'score', 'question_snapshot', 'updated_at']
         );
     }
 

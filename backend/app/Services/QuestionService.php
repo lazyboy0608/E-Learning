@@ -103,11 +103,14 @@ class QuestionService
             "Updated question (ID: {$id})"
         );
 
+        $this->invalidateRelatedTestCaches($id);
+
         return $question;
     }
 
     public function deleteQuestion(int $id): bool
     {
+        $this->invalidateRelatedTestCaches($id);
         $deleted = $this->questionRepository->delete($id);
 
         if ($deleted) {
@@ -120,6 +123,14 @@ class QuestionService
         }
 
         return $deleted;
+    }
+
+    private function invalidateRelatedTestCaches(int $questionId): void
+    {
+        $testIds = \App\Models\TestQuestion::where('question_id', $questionId)->pluck('test_id');
+        foreach ($testIds as $testId) {
+            \Illuminate\Support\Facades\Cache::forget("test_with_questions_{$testId}");
+        }
     }
 
     public function getQuestionsBySubject(int $subjectId): \Illuminate\Database\Eloquent\Collection

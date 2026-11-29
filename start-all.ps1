@@ -152,23 +152,71 @@ if ($minioInUse) {
 }
 
 # ============================================================================
-# BUOC 2: KHOI DONG BACKEND (Laravel API - Port 8000)
+# BUOC 1.5: KHOI DONG REDIS CACHE (Port 6379)
 # ============================================================================
 Write-Host ""
-Write-Host "[2/4] Dang khoi dong Backend (Laravel API)..." -ForegroundColor Yellow
+Write-Host "[2/5] Dang khoi dong Redis Cache (Port 6379)..." -ForegroundColor Yellow
+$redisPort = 6379
+$redisInUse = Get-NetTCPConnection -LocalPort $redisPort -State Listen -ErrorAction SilentlyContinue
+
+if ($redisInUse) {
+    Write-Host "  [!] Cong $redisPort da co dich vu chay. Redis da san sang." -ForegroundColor Green
+} else {
+    $dockerService = Get-Service com.docker.service -ErrorAction SilentlyContinue
+    $dockerCmd = Get-Command docker -ErrorAction SilentlyContinue
+    $redisStarted = $false
+
+    if ($dockerCmd -and $dockerService -and $dockerService.Status -eq 'Running') {
+        try {
+            $dockerPs = & docker ps -a --filter "name=smartedu-redis" --format "{{.Names}}" 2>$null
+            if ($dockerPs -match "smartedu-redis") {
+                & docker start smartedu-redis 2>$null | Out-Null
+                if ($LASTEXITCODE -eq 0) { $redisStarted = $true }
+            } else {
+                & docker run -d --name smartedu-redis -p ${redisPort}:6379 redis:7-alpine 2>$null | Out-Null
+                if ($LASTEXITCODE -eq 0) { $redisStarted = $true }
+            }
+        } catch {}
+    }
+
+    if ($redisStarted) {
+        Write-Host "  [OK] Redis Docker container (smartedu-redis) da khoi dong tai: 127.0.0.1:$redisPort" -ForegroundColor Green
+    } else {
+        Write-Host "  [CANH BAO] Chua bat Docker Desktop cho Redis. He thong tu dong Failover sang Database Cache." -ForegroundColor Yellow
+    }
+}
+
+# ============================================================================
+# BUOC 2: KHOI DONG BACKEND (Apache Multi-Threaded / Laravel API - Port 8000)
+# ============================================================================
+Write-Host ""
+Write-Host "[3/5] Dang khoi dong Backend (Laravel API - Port 8000)..." -ForegroundColor Yellow
 $backendPort = 8000
 $backendInUse = Get-NetTCPConnection -LocalPort $backendPort -State Listen -ErrorAction SilentlyContinue
 
 if ($backendInUse) {
     Write-Host "  [!] Cong $backendPort da co dich vu chay. Backend co the da duoc bat truoc." -ForegroundColor Yellow
 } else {
-    $backendJob = Start-Process -FilePath "cmd.exe" `
-        -ArgumentList "/k title Laravel Backend - Port $backendPort && cd /d `"$BACKEND_DIR`" && php artisan serve --port=$backendPort" `
-        -PassThru `
-        -WindowStyle Minimized
+    $xamppHttpd = "C:\xampp\apache\bin\httpd.exe"
+    $apacheConf = Join-Path $BACKEND_DIR "httpd-local.conf"
 
-    $pids += $backendJob.Id
-    Write-Host "  [OK] Backend da khoi dong tai: http://localhost:$backendPort" -ForegroundColor Green
+    if ((Test-Path $xamppHttpd) -and (Test-Path $apacheConf)) {
+        $backendJob = Start-Process -FilePath "cmd.exe" `
+            -ArgumentList "/k title Apache Multi-Threaded Backend - Port $backendPort && `"$xamppHttpd`" -f `"$apacheConf`"" `
+            -PassThru `
+            -WindowStyle Minimized
+
+        $pids += $backendJob.Id
+        Write-Host "  [OK] Backend Apache Multi-Threaded (150 threads) da khoi dong tai: http://localhost:$backendPort" -ForegroundColor Green
+    } else {
+        $backendJob = Start-Process -FilePath "cmd.exe" `
+            -ArgumentList "/k title Laravel Backend - Port $backendPort && cd /d `"$BACKEND_DIR`" && php artisan serve --port=$backendPort" `
+            -PassThru `
+            -WindowStyle Minimized
+
+        $pids += $backendJob.Id
+        Write-Host "  [OK] Backend (php artisan serve) da khoi dong tai: http://localhost:$backendPort" -ForegroundColor Green
+    }
 }
 
 # ============================================================================
@@ -222,8 +270,9 @@ Write-Host "       TAT CA DICH VU DA DUOC KHOI DONG THANH CONG!       " -Foregro
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "  * MinIO (Object Storage): http://localhost:9000 (Console: http://localhost:9001)" -ForegroundColor White
+Write-Host "  * Redis (Cache Server):   127.0.0.1:6379 (Failover: Database)" -ForegroundColor White
 Write-Host "  * Frontend (Website):     http://localhost:5173" -ForegroundColor White
-Write-Host "  * Backend (REST API):     http://localhost:8000" -ForegroundColor White
+Write-Host "  * Backend (REST API):     http://localhost:8000 (Apache Multi-Threaded)" -ForegroundColor White
 Write-Host "  * Reverb (WebSocket):     http://localhost:8080" -ForegroundColor White
 Write-Host ""
 Write-Host "  -> Dang tu dong mo trinh duyet web den he thong..." -ForegroundColor Gray
