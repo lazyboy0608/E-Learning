@@ -25,6 +25,13 @@ class QuestionObserver
                 MediaCleanupHelper::deleteLocalFile($oldAudio);
             }
         }
+
+        if ($question->isDirty('media_video')) {
+            $oldVideo = $question->getOriginal('media_video');
+            if ($oldVideo !== $question->media_video) {
+                MediaCleanupHelper::deleteLocalFile($oldVideo);
+            }
+        }
     }
 
     /**
@@ -34,5 +41,6 @@ class QuestionObserver
     {
         MediaCleanupHelper::deleteLocalFile($question->media_image);
         MediaCleanupHelper::deleteLocalFile($question->media_audio);
+        MediaCleanupHelper::deleteLocalFile($question->media_video);
     }
 }

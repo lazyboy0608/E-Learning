@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnswerMathBar, MathLivePreview } from '../../common/math/MathToolbar';
 
 export function MatchingBuilder({ data, onChange, onSave, onCancel }) {
   const [leftItems, setLeftItems] = useState(data.left || ['', '']);
@@ -91,6 +92,7 @@ export function MatchingBuilder({ data, onChange, onSave, onCancel }) {
     <div className="space-y-4">
       <h3 className="text-lg font-semibold text-blue-700">Câu hỏi Nối cột (Matching)</h3>
       <p className="text-sm text-gray-600">Nhập nội dung, click chọn cột trái trước, sau đó click cột phải để nối</p>
+      <AnswerMathBar />
 
       <div className="grid grid-cols-2 gap-8">
         <div>
@@ -98,13 +100,16 @@ export function MatchingBuilder({ data, onChange, onSave, onCancel }) {
           {leftItems.map((item, index) => (
             <div key={`left-${index}`} className="flex items-center gap-2 mb-2">
               <span className="w-8 text-center bg-gray-200 px-2 py-1 rounded font-medium">{index + 1}</span>
-              <input
-                type="text"
-                value={item}
-                onChange={(e) => updateLeft(index, e.target.value)}
-                placeholder={`Mục ${index + 1}`}
-                className="flex-1 px-3 py-2 border rounded focus:border-blue-500 focus:outline-none"
-              />
+              <div className="flex-1 min-w-0">
+                <input
+                  type="text"
+                  value={item}
+                  onChange={(e) => updateLeft(index, e.target.value)}
+                  placeholder={`Mục ${index + 1}`}
+                  className="w-full px-3 py-2 border rounded focus:border-blue-500 focus:outline-none"
+                />
+                <MathLivePreview content={item} compact />
+              </div>
               {leftItems.length > 2 && (
                 <button
                   type="button"
@@ -145,13 +150,16 @@ export function MatchingBuilder({ data, onChange, onSave, onCancel }) {
           {rightItems.map((item, index) => (
             <div key={`right-${index}`} className="flex items-center gap-2 mb-2">
               <span className="w-8 text-center bg-gray-200 px-2 py-1 rounded font-medium">{index + 1}</span>
-              <input
-                type="text"
-                value={item}
-                onChange={(e) => updateRight(index, e.target.value)}
-                placeholder={`Đáp án ${index + 1}`}
-                className="flex-1 px-3 py-2 border rounded focus:border-blue-500 focus:outline-none"
-              />
+              <div className="flex-1 min-w-0">
+                <input
+                  type="text"
+                  value={item}
+                  onChange={(e) => updateRight(index, e.target.value)}
+                  placeholder={`Đáp án ${index + 1}`}
+                  className="w-full px-3 py-2 border rounded focus:border-blue-500 focus:outline-none"
+                />
+                <MathLivePreview content={item} compact />
+              </div>
               <button
                 type="button"
                 onClick={() => handleMatchClick('right', index)}

@@ -12,6 +12,7 @@ resources/uml/
 
 # Ignore local folders
 out/
+anti-slop/
 AI-TOOLKIT.docx
 BACKEND-OVERVIEW.docx
 DATABASE-SCHEMA.docx

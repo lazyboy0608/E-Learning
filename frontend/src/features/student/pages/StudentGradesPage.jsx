@@ -243,7 +243,7 @@ export function StudentGradesPage() {
 
                   {/* Subject */}
                   <div style={{ fontSize: '13px', color: '#6b7280' }}>
-                    {attempt.subject || '—'}
+                    {attempt.subject || '-'}
                   </div>
 
                   {/* Attempt No */}
@@ -255,7 +255,7 @@ export function StudentGradesPage() {
                   <div style={{ textAlign: 'center', fontSize: '13px', color: '#374151' }}>
                     <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
                       <FiCheckCircle style={{ color: '#16a34a', fontSize: '13px' }} />
-                      {attempt.correct_count ?? '—'}/{attempt.total_questions ?? '—'}
+                      {attempt.correct_count ?? '-'}/{attempt.total_questions ?? '-'}
                     </span>
                   </div>
 

@@ -28,8 +28,10 @@ function LoginStudentPage() {
 
       if (result.success && result.user?.role === "student") {
         // AuthContext.login() already navigates to the correct dashboard
-      } else {
+      } else if (result.success) {
         setError("Tài khoản không hợp lệ. Vui lòng đăng nhập bằng tài khoản học sinh.");
+      } else {
+        setError(result.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.");
       }
     } catch (err) {
       if (err.response && err.response.status === 422) {

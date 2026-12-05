@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import RichMathContent from '../../../components/common/math/RichMathContent';
+import QuestionMediaDisplay from '../../../components/common/media/QuestionMediaDisplay';
 import { 
   FiArrowLeft, 
   FiEdit, 
@@ -610,8 +612,9 @@ const TestDetailPage = () => {
                           margin: '0 0 8px 0',
                           wordBreak: 'break-word'
                         }}>
-                          {question.content}
+                          <RichMathContent content={question.content} />
                         </p>
+                        <QuestionMediaDisplay question={question} compact />
 
                         {/* Giải thích nếu có */}
                         {question.explanation && (

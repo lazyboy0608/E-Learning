@@ -36,7 +36,7 @@ class ClassMaterialObserver
             'data' => [
                 'material_id' => $material->id,
                 'title' => $material->title,
-                'file_url' => $material->file_url,
+                'file_url' => $material->getPublicViewUrl(),
                 'type' => $material->type,
                 'file_size' => $material->file_size,
                 'original_name' => $material->original_name,

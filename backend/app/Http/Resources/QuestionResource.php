@@ -23,6 +23,7 @@ class QuestionResource extends JsonResource
             'content' => $this->content,
             'media_image' => $this->media_image,
             'media_audio' => $this->media_audio,
+            'media_video' => $this->media_video,
             'data' => $this->data,
             'explanation' => $this->explanation,
             'created_by' => $this->created_by,

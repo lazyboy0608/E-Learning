@@ -1,32 +1,32 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import RichMathContent from '../common/math/RichMathContent';
+import QuestionMediaDisplay from '../common/media/QuestionMediaDisplay';
 
 const stripNumberPrefix = (text) => {
   if (typeof text !== 'string') return text;
   return text.replace(/^\s*\d+\.\s*/, '');
 };
 
-// Shuffle một lần và giữ nguyên
-const useShuffledRight = (right) => {
-  return useMemo(() => {
-    if (!right || right.length === 0) return [];
-    const itemsWithOriginalIndex = right.map((item, index) => ({ item, index }));
-    return [...itemsWithOriginalIndex].sort(() => Math.random() - 0.5);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+const buildShuffledRight = (right) => {
+  if (!right || right.length === 0) return [];
+  const itemsWithOriginalIndex = right.map((item, index) => ({ item, index }));
+  return [...itemsWithOriginalIndex].sort(() => Math.random() - 0.5);
 };
 
-export function MatchingQuestion({ question, onAnswer, answer = null, showResult = false, result = null }) {
+export function MatchingQuestion({ question, onAnswer, answer = null, showResult = false }) {
   const { left = [], right = [], correct_matches = {} } = question.data || {};
   const [matches, setMatches] = useState(answer || {});
+  const [prevAnswer, setPrevAnswer] = useState(answer);
+  if (answer !== prevAnswer) {
+    setPrevAnswer(answer);
+    setMatches(answer || {});
+  }
   const [selectedLeft, setSelectedLeft] = useState(null);
   const [lines, setLines] = useState([]);
   const containerRef = useRef(null);
 
   // Shuffle chỉ 1 lần khi mount
-  const shuffledRight = useShuffledRight(right);
-
-  useEffect(() => {
-    setMatches(answer || {});
-  }, [answer]);
+  const [shuffledRight] = useState(() => buildShuffledRight(right));
 
   const handleMatch = (leftId, rightId) => {
     if (showResult) return;
@@ -193,9 +193,11 @@ export function MatchingQuestion({ question, onAnswer, answer = null, showResult
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
       {question.content && (
         <p style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '16px', lineHeight: '1.6' }}>
-          {question.content}
+          <RichMathContent content={question.content} />
         </p>
       )}
+
+      <QuestionMediaDisplay question={question} />
 
       {/* Instruction */}
       {!showResult && (
@@ -249,7 +251,7 @@ export function MatchingQuestion({ question, onAnswer, answer = null, showResult
               style={getLeftCardStyle(index)}
             >
               <span style={{ fontSize: '14px', fontWeight: '500', color: '#111827', flex: 1, paddingRight: '8px' }}>
-                {stripNumberPrefix(item)}
+                <RichMathContent content={stripNumberPrefix(item)} inline />
               </span>
               <span data-left-dot={index} style={getDotStyle(index, 'left')} />
             </div>
@@ -279,7 +281,7 @@ export function MatchingQuestion({ question, onAnswer, answer = null, showResult
             >
               <span data-right-dot={originalIndex} style={getDotStyle(originalIndex, 'right')} />
               <span style={{ fontSize: '14px', fontWeight: '500', color: '#111827', flex: 1, paddingLeft: '8px' }}>
-                {stripNumberPrefix(item)}
+                <RichMathContent content={stripNumberPrefix(item)} inline />
               </span>
             </div>
           ))}
@@ -300,7 +302,7 @@ export function MatchingQuestion({ question, onAnswer, answer = null, showResult
         }}>
           {correctCount === totalLeft
             ? 'Tất cả các cặp đều chính xác!'
-            : `Đúng ${correctCount}/${totalLeft} cặp — hãy xem lại các đường nối màu đỏ.`}
+            : `Đúng ${correctCount}/${totalLeft} cặp, hãy xem lại các đường nối màu đỏ.`}
         </div>
       )}
 

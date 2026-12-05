@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { FiCheckCircle, FiPlay, FiCornerDownRight, FiClock, FiFileText, FiExternalLink } from 'react-icons/fi';
+import { FiCheckCircle, FiPlay, FiCornerDownRight, FiClock, FiFileText, FiExternalLink, FiDownload } from 'react-icons/fi';
 import StudentLayout from '../../../components/student/StudentLayout';
 import ClassTabs from '../../../components/student/ClassTabs';
 import ClassAnnouncementFeed from '../../../components/student/ClassAnnouncementFeed';
@@ -203,29 +203,55 @@ const StudentClassDetailPage = () => {
                         )}
                       </div>
 
-                      <a
-                        href={material.file_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px',
-                          padding: '10px 16px',
-                          fontSize: '14px',
-                          fontWeight: '600',
-                          color: '#ffffff',
-                          backgroundColor: '#2563eb',
-                          borderRadius: '8px',
-                          textDecoration: 'none',
-                          marginTop: '12px',
-                        }}
-                        className="hover:bg-blue-700"
-                      >
-                        <FiExternalLink size={15} />
-                        Xem tài liệu PDF
-                      </a>
+                      <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
+                        <a
+                          href={material.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            flex: 1,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            padding: '10px 14px',
+                            fontSize: '14px',
+                            fontWeight: '600',
+                            color: '#ffffff',
+                            backgroundColor: '#2563eb',
+                            borderRadius: '8px',
+                            textDecoration: 'none',
+                            whiteSpace: 'nowrap',
+                          }}
+                          className="hover:bg-blue-700"
+                        >
+                          <FiExternalLink size={15} aria-hidden="true" />
+                          Xem tài liệu PDF
+                        </a>
+                        <a
+                          href={material.file_url?.includes('/api/materials/') ? `${material.file_url}${material.file_url.includes('?') ? '&' : '?'}download=1` : material.file_url}
+                          download={material.original_name || true}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            padding: '10px 14px',
+                            fontSize: '14px',
+                            fontWeight: '600',
+                            color: '#0f172a',
+                            backgroundColor: '#f8fafc',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '8px',
+                            textDecoration: 'none',
+                            whiteSpace: 'nowrap',
+                          }}
+                          className="hover:bg-slate-100"
+                        >
+                          <FiDownload size={15} aria-hidden="true" />
+                          Tải về
+                        </a>
+                      </div>
                     </div>
                   ))}
                 </div>

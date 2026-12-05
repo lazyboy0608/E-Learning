@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import RichMathContent from '../common/math/RichMathContent';
+import QuestionMediaDisplay from '../common/media/QuestionMediaDisplay';
 
-export function TableFillQuestion({ question, onAnswer, answer = null, showResult = false, result = null, userAnswer = null }) {
+export function TableFillQuestion({ question, onAnswer, answer = null, showResult = false, userAnswer = null }) {
   const { headers = [], rows = [], cols = 2, left_column = [], right_column = [] } = question.data || {};
 
   // Ưu tiên dùng mảng rows thực tế nếu có (chuẩn mới),
@@ -8,11 +10,15 @@ export function TableFillQuestion({ question, onAnswer, answer = null, showResul
   const rowCount = rows.length > 0 ? rows.length : (left_column.length || 2);
 
   const [answers, setAnswers] = useState(answer || userAnswer || {});
+  const [prevAnswer, setPrevAnswer] = useState(answer);
+  const [prevUserAnswer, setPrevUserAnswer] = useState(userAnswer);
 
-  useEffect(() => {
+  if (answer !== prevAnswer || userAnswer !== prevUserAnswer) {
+    setPrevAnswer(answer);
+    setPrevUserAnswer(userAnswer);
     if (answer) setAnswers(answer);
     else if (userAnswer) setAnswers(userAnswer);
-  }, [answer, userAnswer]);
+  }
 
   const handleChange = (rowIndex, value) => {
     if (showResult) return;
@@ -79,21 +85,11 @@ export function TableFillQuestion({ question, onAnswer, answer = null, showResul
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
       {question.content && (
         <p style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '16px', lineHeight: '1.6' }}>
-          {question.content}
+          <RichMathContent content={question.content} />
         </p>
       )}
 
-      {question.media_image && (
-        <img
-          src={question.media_image}
-          alt="Hình minh họa"
-          style={{ maxWidth: '100%', borderRadius: '8px', marginBottom: '16px', border: '1px solid #e5e7eb' }}
-        />
-      )}
-
-      {question.media_audio && (
-        <audio controls src={question.media_audio} style={{ width: '100%', marginBottom: '16px' }} />
-      )}
+      <QuestionMediaDisplay question={question} />
 
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '340px' }}>
@@ -158,7 +154,7 @@ export function TableFillQuestion({ question, onAnswer, answer = null, showResul
                                   backgroundColor: '#f0fdf4',
                                   borderRadius: '4px',
                                 }}>
-                                  Đáp án: {getCorrectAnswer(rowIndex)}
+                                  Đáp án: <RichMathContent content={getCorrectAnswer(rowIndex)} inline />
                                 </div>
                               )}
                             </>
@@ -198,7 +194,7 @@ export function TableFillQuestion({ question, onAnswer, answer = null, showResul
                       color: colIndex === 0 ? '#374151' : '#4b5563',
                       whiteSpace: 'nowrap',
                     }}>
-                      {getCellValue(rowIndex, colIndex)}
+                      <RichMathContent content={getCellValue(rowIndex, colIndex)} inline />
                     </td>
                   );
                 })}
@@ -222,7 +218,7 @@ export function TableFillQuestion({ question, onAnswer, answer = null, showResul
         }}>
           {allCorrect
             ? 'Tất cả các ô đều chính xác!'
-            : `Đúng ${correctCount}/${rowCount} ô — hãy xem lại các ô màu đỏ và đáp án gợi ý bên dưới.`}
+            : `Đúng ${correctCount}/${rowCount} ô, hãy xem lại các ô màu đỏ và đáp án gợi ý bên dưới.`}
         </div>
       )}
 
@@ -235,7 +231,7 @@ export function TableFillQuestion({ question, onAnswer, answer = null, showResul
           borderRadius: '8px',
         }}>
           <p style={{ fontSize: '13px', color: '#1e40af', margin: 0 }}>
-            <strong>Giải thích:</strong> {question.explanation}
+            <strong>Giải thích:</strong> <RichMathContent content={question.explanation} inline />
           </p>
         </div>
       )}

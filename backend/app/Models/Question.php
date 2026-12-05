@@ -16,6 +16,7 @@ class Question extends Model
         'content',
         'media_image',
         'media_audio',
+        'media_video',
         'data',
         'explanation',
         'created_by',

@@ -4,6 +4,9 @@ import AdminLayout from '../../../components/admin/AdminLayout';
 import MatchingBuilder from '../../../components/teacher/questions/MatchingBuilder';
 import subjectApi from '../../../api/subjectApi';
 import questionApi from '../../../api/questionApi';
+import { MathToolbar, MathLivePreview, AnswerMathBar } from '../../../components/common/math/MathToolbar';
+import QuestionMediaUploader from '../../../components/common/media/QuestionMediaUploader';
+import { isMathScienceSubject, insertMathSnippet } from '../../../utils/mathHelpers';
 
 const AdminCreateQuestionPage = () => {
   const { questionId } = useParams();
@@ -17,6 +20,9 @@ const AdminCreateQuestionPage = () => {
     type: 'mcq',
     content: '',
     explanation: '',
+    media_image: '',
+    media_audio: '',
+    media_video: '',
     difficulty: 'medium',
     options: ['', '', '', ''],
     correct_answers: [],
@@ -30,6 +36,7 @@ const AdminCreateQuestionPage = () => {
   const [subjects, setSubjects] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [showMathToolbar, setShowMathToolbar] = React.useState(false);
   const contentRef = useRef(null);
 
   const handleBack = () => {
@@ -88,6 +95,9 @@ const AdminCreateQuestionPage = () => {
           type: qData.type || 'mcq',
           content: qData.content || '',
           explanation: qData.explanation || '',
+          media_image: qData.media_image || '',
+          media_audio: qData.media_audio || '',
+          media_video: qData.media_video || '',
           difficulty: qData.difficulty || 'medium',
           options: qData.data?.options?.map((opt) => opt.text) || ['', '', '', ''],
           correct_answers: qData.data?.correct_answers || (qData.data?.correct_answer ? [qData.data.correct_answer] : []),
@@ -114,6 +124,12 @@ const AdminCreateQuestionPage = () => {
 
   const handleChange = (field, value) => {
     setFormData({ ...formData, [field]: value });
+    if (field === 'subject_id') {
+      const selectedSub = subjects.find((s) => String(s.id) === String(value));
+      if (selectedSub && isMathScienceSubject(selectedSub.name)) {
+        setShowMathToolbar(true);
+      }
+    }
   };
 
   const handleOptionChange = (index, value) => {
@@ -163,15 +179,19 @@ const AdminCreateQuestionPage = () => {
         </p>
         <div className="flex flex-wrap gap-2">
           {Array.from({ length: blankCount }, (_, i) => (
-            <div key={i} className="question-blank-row">
+            <div key={i} className="question-blank-row" style={{ alignItems: 'flex-start' }}>
               <span className="question-blank-index">{i + 1}</span>
-              <input
-                type="text"
-                value={blankAnswers[i] || ''}
-                onChange={(e) => handleBlankAnswerChange(i, e.target.value)}
-                placeholder={`Đáp án ô ${i + 1}`}
-                className="question-blank-input"
-              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <input
+                  type="text"
+                  value={blankAnswers[i] || ''}
+                  onChange={(e) => handleBlankAnswerChange(i, e.target.value)}
+                  placeholder={`Đáp án ô ${i + 1}`}
+                  className="question-blank-input"
+                  style={{ width: '100%' }}
+                />
+                <MathLivePreview content={blankAnswers[i] || ''} compact />
+              </div>
             </div>
           ))}
         </div>
@@ -303,6 +323,9 @@ const AdminCreateQuestionPage = () => {
         type: formData.type,
         content: formData.content,
         explanation: formData.explanation,
+        media_image: formData.media_image?.trim() || null,
+        media_audio: formData.media_audio?.trim() || null,
+        media_video: formData.media_video?.trim() || null,
         difficulty: formData.difficulty || 'medium',
         data: questionDataStructure,
       };
@@ -327,28 +350,34 @@ const AdminCreateQuestionPage = () => {
     <div className="question-answer-card blue">
       <div className="question-answer-title">Các lựa chọn đáp án</div>
       <div className="question-answer-hint">Tích chọn tất cả đáp án đúng (cho phép chọn nhiều)</div>
+      <AnswerMathBar />
       {formData.options.map((option, index) => {
         const optionId = String.fromCharCode(97 + index);
         const isCorrect = formData.correct_answers?.includes(optionId);
         return (
-          <div key={index} className="question-option-row">
+          <div key={index} className="question-option-row" style={{ alignItems: 'flex-start' }}>
             <input
               type="checkbox"
               checked={isCorrect || false}
               onChange={() => toggleCorrectAnswer(optionId)}
               className="question-option-check"
+              style={{ marginTop: '10px' }}
             />
-            <span className={`question-option-badge${isCorrect ? ' correct' : ''}`}>
+            <span className={`question-option-badge${isCorrect ? ' correct' : ''}`} style={{ marginTop: '6px' }}>
               {optionId.toUpperCase()}
             </span>
-            <input
-              type="text"
-              value={option}
-              onChange={(e) => handleOptionChange(index, e.target.value)}
-              placeholder={`Nội dung lựa chọn ${index + 1}`}
-              className="question-option-input"
-              required
-            />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <input
+                type="text"
+                value={option}
+                onChange={(e) => handleOptionChange(index, e.target.value)}
+                placeholder={`Nội dung lựa chọn ${index + 1}`}
+                className="question-option-input"
+                style={{ width: '100%' }}
+                required
+              />
+              <MathLivePreview content={option} compact />
+            </div>
             {formData.options.length > 2 && (
               <button
                 type="button"
@@ -383,6 +412,7 @@ const AdminCreateQuestionPage = () => {
       <div className="question-answer-hint">
         Nhấn nút &quot;Chèn ô trống&quot; phía trên để thêm ô điền đáp án vào đề bài. Mỗi ô trống cần nhập đáp án bên dưới theo thứ tự xuất hiện.
       </div>
+      <AnswerMathBar />
       {renderContentWithBlanks()}
     </div>
   );
@@ -404,18 +434,20 @@ const AdminCreateQuestionPage = () => {
     <div className="question-answer-card">
       <div className="question-answer-title">Dữ liệu bảng</div>
       <div className="question-answer-hint">Nhấn &quot;Thêm Cột&quot; hoặc &quot;Thêm Hàng&quot; để mở rộng bảng. Nhấn &quot;x&quot; để xóa một hàng.</div>
+      <AnswerMathBar />
       <div style={{ overflowX: 'auto', marginTop: '12px' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
           <thead>
             <tr style={{ backgroundColor: '#f8fafc' }}>
               {formData.table_data.headers.map((header, i) => (
-                <th key={i} style={{ border: '1px solid #e2e8f0', padding: '8px', textAlign: 'center' }}>
+                <th key={i} style={{ border: '1px solid #e2e8f0', padding: '8px', textAlign: 'center', verticalAlign: 'top' }}>
                   <input
                     type="text"
                     value={header}
                     onChange={(e) => handleHeaderChange(i, e.target.value)}
                     style={{ width: '100%', textAlign: 'center', background: 'transparent', border: 'none', outline: 'none', fontWeight: '600', fontSize: '13px' }}
                   />
+                  <MathLivePreview content={header} compact />
                 </th>
               ))}
               <th style={{ border: '1px solid #e2e8f0', width: '40px' }}></th>
@@ -425,7 +457,7 @@ const AdminCreateQuestionPage = () => {
             {formData.table_data.rows.map((row, rowIndex) => (
               <tr key={rowIndex}>
                 {row.map((cell, colIndex) => (
-                  <td key={colIndex} style={{ border: '1px solid #e2e8f0', padding: '4px' }}>
+                  <td key={colIndex} style={{ border: '1px solid #e2e8f0', padding: '4px', verticalAlign: 'top' }}>
                     <input
                       type="text"
                       value={cell}
@@ -433,6 +465,7 @@ const AdminCreateQuestionPage = () => {
                       placeholder="..."
                       style={{ width: '100%', padding: '6px 8px', border: 'none', outline: 'none', fontSize: '13px' }}
                     />
+                    <MathLivePreview content={cell} compact />
                   </td>
                 ))}
                 <td style={{ border: '1px solid #e2e8f0', textAlign: 'center' }}>
@@ -528,6 +561,13 @@ const AdminCreateQuestionPage = () => {
 
             <div className="question-field">
               <label className="question-label">Nội dung đề bài câu hỏi</label>
+              <MathToolbar
+                isOpen={showMathToolbar}
+                onToggle={() => setShowMathToolbar((prev) => !prev)}
+                onInsert={(snippet) =>
+                  insertMathSnippet(snippet, contentRef, formData.content, (val) => handleChange('content', val))
+                }
+              />
               {formData.type === 'fill_blank' && (
                 <button
                   type="button"
@@ -547,6 +587,13 @@ const AdminCreateQuestionPage = () => {
                 rows={4}
                 className="question-textarea"
                 required
+              />
+              <MathLivePreview content={formData.content} />
+              <QuestionMediaUploader
+                mediaImage={formData.media_image}
+                mediaAudio={formData.media_audio}
+                mediaVideo={formData.media_video}
+                onChange={handleChange}
               />
             </div>
 

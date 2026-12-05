@@ -25,8 +25,10 @@ function LoginTeacherPage() {
 
       if (result.success && result.user?.role === "teacher") {
         // AuthContext.login() already navigates to the correct dashboard
-      } else {
+      } else if (result.success) {
         setError("Tài khoản không hợp lệ. Vui lòng đăng nhập bằng tài khoản giáo viên.");
+      } else {
+        setError(result.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.");
       }
     } catch (err) {
       if (err.response && err.response.status === 422) {

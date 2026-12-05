@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { FiArrowLeft, FiUsers, FiFileText, FiClipboard, FiPlus, FiTrash2, FiX, FiBookOpen, FiBarChart2, FiUploadCloud, FiExternalLink } from 'react-icons/fi';
+import { FiArrowLeft, FiUsers, FiFileText, FiClipboard, FiPlus, FiTrash2, FiX, FiBookOpen, FiBarChart2, FiUploadCloud, FiExternalLink, FiDownload } from 'react-icons/fi';
 import TeacherLayout from '../../../components/teacher/TeacherLayout';
 import classApi from '../../../api/classApi';
 import { testApi } from '../../../api/testApi';
@@ -158,7 +158,8 @@ const EmptyState = ({ icon: Icon, message }) => (
   </div>
 );
 
-const ClassDetailPage = () => {  const { classId } = useParams();
+const ClassDetailPage = () => {
+  const { classId } = useParams();
   const navigate = useNavigate();
 
   const [classData, setClassData] = useState(null);
@@ -198,40 +199,40 @@ const ClassDetailPage = () => {  const { classId } = useParams();
   }, [classId]);
 
   const fetchClassDetail = async (showLoadingOverlay = false) => {
-  try {
-    if (showLoadingOverlay) {
-      setLoading(true);
-    }
-    const response = await classApi.getClassDetail(classId);
-    if (response.success) {
-  setClassData(response.data);
-  
-  // Đổi u.class_pivot thành u.pivot
-      setStudents(response.data.users?.filter(u => u.pivot?.role === 'student') || []);
-
-      if (Array.isArray(response.data.materials)) {
-        setMaterials(response.data.materials);
-      } else {
-        try {
-          const matRes = await classApi.getMaterials(classId);
-          if (matRes?.success && Array.isArray(matRes.data)) {
-            setMaterials(matRes.data);
-          }
-        } catch {
-          setMaterials([]);
-        }
+    try {
+      if (showLoadingOverlay) {
+        setLoading(true);
       }
+      const response = await classApi.getClassDetail(classId);
+      if (response.success) {
+        setClassData(response.data);
 
-      setTests(response.data.tests || []);
-      setPractices(response.data.practices || []);
-}
-  } catch (error) {
-    console.error('Failed to fetch class detail:', error);
-    alert('Không thể lấy thông tin lớp');
-  } finally {
-    setLoading(false);
-  }
-};
+        // Đổi u.class_pivot thành u.pivot
+        setStudents(response.data.users?.filter(u => u.pivot?.role === 'student') || []);
+
+        if (Array.isArray(response.data.materials)) {
+          setMaterials(response.data.materials);
+        } else {
+          try {
+            const matRes = await classApi.getMaterials(classId);
+            if (matRes?.success && Array.isArray(matRes.data)) {
+              setMaterials(matRes.data);
+            }
+          } catch {
+            setMaterials([]);
+          }
+        }
+
+        setTests(response.data.tests || []);
+        setPractices(response.data.practices || []);
+      }
+    } catch (error) {
+      console.error('Failed to fetch class detail:', error);
+      alert('Không thể lấy thông tin lớp');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleRemoveStudent = async (userId) => {
     if (!confirm('Bạn có chắc chắn muốn xóa học sinh này không?')) return;
@@ -246,20 +247,20 @@ const ClassDetailPage = () => {  const { classId } = useParams();
   };
 
   const handleAddStudent = async () => {
-  if (!studentId.trim()) return;
+    if (!studentId.trim()) return;
 
-  try {
-    const response = await classApi.addStudent(classId, parseInt(studentId));
-    
-    alert('Thêm học sinh thành công!');
-    setStudentId('');
-    setShowAddModal(false);
-    fetchClassDetail();
-  } catch (error) {
-    console.error('Failed to add student:', error);
-    alert(error.response?.data?.message || 'Thêm thất bại');
-  }
-};
+    try {
+      const response = await classApi.addStudent(classId, parseInt(studentId));
+
+      alert('Thêm học sinh thành công!');
+      setStudentId('');
+      setShowAddModal(false);
+      fetchClassDetail();
+    } catch (error) {
+      console.error('Failed to add student:', error);
+      alert(error.response?.data?.message || 'Thêm thất bại');
+    }
+  };
 
   const handleAddMaterial = async () => {
     if (!newMaterial.title.trim()) {
@@ -521,24 +522,43 @@ const ClassDetailPage = () => {  const { classId } = useParams();
                   <FiTrash2 className="text-base" />
                 </button>
               </div>
-              <a
-                href={material.file_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  marginTop: '12px',
-                  fontSize: '14px',
-                  color: '#2563eb',
-                  fontWeight: '500'
-                }}
-                className="hover:text-blue-800"
-              >
-                <FiExternalLink size={14} />
-                Xem tài liệu →
-              </a>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginTop: '12px', flexWrap: 'wrap' }}>
+                <a
+                  href={material.file_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '14px',
+                    color: '#2563eb',
+                    fontWeight: '500',
+                    textDecoration: 'none',
+                  }}
+                  className="hover:text-blue-800"
+                >
+                  <FiExternalLink size={14} aria-hidden="true" />
+                  Xem tài liệu
+                </a>
+                <a
+                  href={material.file_url?.includes('/api/materials/') ? `${material.file_url}${material.file_url.includes('?') ? '&' : '?'}download=1` : material.file_url}
+                  download={material.original_name || true}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '14px',
+                    color: '#0f172a',
+                    fontWeight: '500',
+                    textDecoration: 'none',
+                  }}
+                  className="hover:text-blue-700"
+                >
+                  <FiDownload size={14} aria-hidden="true" />
+                  Tải về
+                </a>
+              </div>
             </div>
           ))}
         </div>
@@ -707,7 +727,7 @@ const ClassDetailPage = () => {  const { classId } = useParams();
           <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm w-full">
             <div style={{ padding: '16px 20px', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <h4 style={{ fontSize: '15px', fontWeight: '600', color: '#111827', margin: 0 }}>
-                {scoreData.test?.title} — {scoreData.scores.length} học sinh
+                {scoreData.test?.title} ({scoreData.scores.length} học sinh)
                 {scoreData.test?.max_points ? ` (Tối đa: ${scoreData.test.max_points} điểm)` : ''}
               </h4>
               <button
@@ -716,7 +736,7 @@ const ClassDetailPage = () => {  const { classId } = useParams();
                     'Họ và tên': item.student_name,
                     'Email': item.email,
                     'Số điện thoại': item.phone || '',
-                    'Điểm số': item.earned_points !== undefined ? item.earned_points : '—',
+                    'Điểm số': item.earned_points !== undefined ? item.earned_points : '-',
                     'Trạng thái': item.status === 'submitted' ? 'Đã nộp' : 'Hết hạn'
                   }));
                   exportToExcel(excelData, `Bang_diem_${scoreData.test?.title || 'Lop_hoc'}`);
@@ -752,13 +772,13 @@ const ClassDetailPage = () => {  const { classId } = useParams();
                     <tr key={item.student_id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4 text-sm text-gray-900 font-medium">{item.student_name}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{item.email}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{item.phone || '—'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{item.phone || '-'}</td>
                       <td className="px-6 py-4 text-sm text-center">
                         <span style={{
                           fontWeight: '600',
                           color: item.earned_points / item.max_points >= 0.8 ? '#059669' : item.earned_points / item.max_points >= 0.5 ? '#d97706' : '#dc2626',
                         }}>
-                          {item.earned_points !== undefined ? `${item.earned_points}` : '—'}
+                          {item.earned_points !== undefined ? `${item.earned_points}` : '-'}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-sm text-center">
@@ -1185,6 +1205,7 @@ const ClassDetailPage = () => {  const { classId } = useParams();
         {renderAddModal()}
       </div>
     </TeacherLayout>
-  );};
+  );
+};
 
 export default ClassDetailPage;

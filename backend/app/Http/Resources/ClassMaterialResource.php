@@ -14,7 +14,7 @@ class ClassMaterialResource extends JsonResource
             'class_id' => $this->class_id,
             'title' => $this->title,
             'description' => $this->description,
-            'file_url' => $this->file_url,
+            'file_url' => $this->getPublicViewUrl(),
             'type' => $this->type,
             'file_size' => $this->file_size,
             'formatted_size' => $this->formatted_size,

@@ -91,7 +91,7 @@ const ReplyModal = ({ feedback, onClose, onSuccess }) => {
           border: '1px solid #e5e7eb',
         }}>
           <p style={{ margin: '0 0 4px 0', fontSize: '13px', fontWeight: 600, color: '#374151' }}>
-            {feedback.user?.name || 'Người dùng'} — {TYPE_LABELS[feedback.type] || feedback.type}
+            {feedback.user?.name || 'Người dùng'} ({TYPE_LABELS[feedback.type] || feedback.type})
           </p>
           <p style={{ margin: '0 0 6px 0', fontSize: '13px', color: '#6b7280', fontStyle: 'italic' }}>
             {feedback.subject}
@@ -384,7 +384,7 @@ const FeedbackPage = () => {
         {!loading && feedbacks.length > 0 && (
           <div className="admin-pagination">
             <span className="pagination-info">
-              Tổng {meta.total} phản hồi — Trang {meta.current_page} / {meta.last_page}
+              Tổng {meta.total} phản hồi | Trang {meta.current_page} / {meta.last_page}
             </span>
             <div className="pagination-controls">
               <button

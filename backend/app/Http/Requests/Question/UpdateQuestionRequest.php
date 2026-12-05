@@ -19,6 +19,7 @@ class UpdateQuestionRequest extends FormRequest
             'content' => ['sometimes', 'string', 'max:1000'],
             'media_image' => ['nullable', 'string', 'max:500'],
             'media_audio' => ['nullable', 'string', 'max:500'],
+            'media_video' => ['nullable', 'string', 'max:500'],
             'data' => ['sometimes', 'array'],
             'explanation' => ['nullable', 'string', 'max:1000'],
         ];

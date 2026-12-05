@@ -12,6 +12,8 @@ import {
   FiHash
 } from 'react-icons/fi';
 import AdminLayout from '../../../components/admin/AdminLayout';
+import RichMathContent from '../../../components/common/math/RichMathContent';
+import QuestionMediaDisplay from '../../../components/common/media/QuestionMediaDisplay';
 import { testApi } from '../../../api/testApi';
 
 const AdminTestDetailPage = () => {
@@ -271,8 +273,11 @@ const AdminTestDetailPage = () => {
                           </span>
                         </div>
                         <p style={{ margin: '0', fontSize: '15px', color: '#374151', lineHeight: '1.6' }}>
-                          {question.content}
+                          <RichMathContent content={question.content} />
                         </p>
+                        <div style={{ marginTop: '10px' }}>
+                          <QuestionMediaDisplay question={question} compact />
+                        </div>
                       </div>
                     </div>
                   </div>

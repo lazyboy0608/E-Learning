@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 class MediaCleanupHelper
 {
     /**
-     * Delete a local storage file by its URL or relative path.
+     * Delete a stored media file by its proxy URL, S3 URL, /storage/ URL, or relative path.
      */
     public static function deleteLocalFile(?string $url): void
     {
@@ -17,24 +17,45 @@ class MediaCleanupHelper
         }
 
         try {
-            // Check if the URL contains /storage/ (which points to public disk storage)
-            if (Str::contains($url, '/storage/')) {
-                // Extract the path after /storage/
+            $relativePath = null;
+            $parsedPath = parse_url($url, PHP_URL_PATH) ?: $url;
+
+            // 1. Proxy URL: /api/questions/media/{type}/{filename}
+            if (preg_match('~/api/questions/media/(image|audio|video)/([^/?#]+)$~', $parsedPath, $matches)) {
+                $relativePath = 'questions/' . $matches[1] . 's/' . basename($matches[2]);
+            } elseif (Str::contains($url, '/storage/')) {
+                // 2. Public disk URL: .../storage/{relativePath}
                 $relativePath = Str::after($url, '/storage/');
-                
-                if (Storage::disk('public')->exists($relativePath)) {
-                    Storage::disk('public')->delete($relativePath);
-                    \Log::info("Deleted local file: " . $relativePath);
-                }
             } else {
-                // If it is just a relative path on the public disk directly
-                if (Storage::disk('public')->exists($url)) {
-                    Storage::disk('public')->delete($url);
-                    \Log::info("Deleted local file (by direct path): " . $url);
+                $bucket = config('filesystems.disks.s3.bucket');
+                if ($bucket && str_contains($parsedPath, $bucket . '/')) {
+                    $relativePath = substr($parsedPath, strpos($parsedPath, $bucket . '/') + strlen($bucket) + 1);
+                } elseif (!Str::startsWith($url, ['http://', 'https://'])) {
+                    $relativePath = ltrim($url, '/');
+                }
+            }
+
+            if (empty($relativePath)) {
+                return;
+            }
+
+            if (Storage::disk('public')->exists($relativePath)) {
+                Storage::disk('public')->delete($relativePath);
+                \Log::info("Deleted public disk file: " . $relativePath);
+            }
+
+            if (!empty(config('filesystems.disks.s3.bucket')) && !empty(config('filesystems.disks.s3.key'))) {
+                try {
+                    if (Storage::disk('s3')->exists($relativePath)) {
+                        Storage::disk('s3')->delete($relativePath);
+                        \Log::info("Deleted S3/MinIO file: " . $relativePath);
+                    }
+                } catch (\Throwable $e) {
+                    \Log::warning("Failed to delete S3/MinIO file {$relativePath}: " . $e->getMessage());
                 }
             }
         } catch (\Exception $e) {
-            \Log::error("Failed to delete local file {$url}: " . $e->getMessage());
+            \Log::error("Failed to delete media file {$url}: " . $e->getMessage());
         }
     }
 }

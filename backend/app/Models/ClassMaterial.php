@@ -45,4 +45,30 @@ class ClassMaterial extends Model
     {
         return $this->belongsTo(ClassModel::class, 'class_id');
     }
+
+    public function isStoredFile(): bool
+    {
+        if (empty($this->file_url)) {
+            return false;
+        }
+
+        $parsedPath = parse_url($this->file_url, PHP_URL_PATH) ?: '';
+        $bucket = config('filesystems.disks.s3.bucket');
+
+        return ($bucket && str_contains($parsedPath, $bucket . '/'))
+            || str_contains($parsedPath, '/storage/');
+    }
+
+    public function getPublicViewUrl(): string
+    {
+        if (!$this->isStoredFile()) {
+            return (string) $this->file_url;
+        }
+
+        $filename = $this->original_name ?: ($this->title ? \Illuminate\Support\Str::slug($this->title) . '.pdf' : 'tai-lieu.pdf');
+        $filename = basename(str_replace(['/', '\\'], '-', $filename));
+        $baseUrl = rtrim(request()?->getSchemeAndHttpHost() ?: config('app.url'), '/');
+
+        return "{$baseUrl}/api/materials/{$this->id}/file/" . rawurlencode($filename);
+    }
 }

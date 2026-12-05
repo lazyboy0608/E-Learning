@@ -19,6 +19,7 @@ class CreateQuestionRequest extends FormRequest
             'content' => ['required', 'string', 'max:1000'],
             'media_image' => ['nullable', 'string', 'max:500'],
             'media_audio' => ['nullable', 'string', 'max:500'],
+            'media_video' => ['nullable', 'string', 'max:500'],
             'data' => ['required', 'array'],
             'explanation' => ['nullable', 'string', 'max:1000'],
         ];

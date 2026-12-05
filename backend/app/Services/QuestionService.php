@@ -70,11 +70,17 @@ class QuestionService
             'content' => $data['content']
                 ?? $question->content,
 
-            'media_image' => $data['media_image']
-                ?? $question->media_image,
+            'media_image' => array_key_exists('media_image', $data)
+                ? $data['media_image']
+                : $question->media_image,
 
-            'media_audio' => $data['media_audio']
-                ?? $question->media_audio,
+            'media_audio' => array_key_exists('media_audio', $data)
+                ? $data['media_audio']
+                : $question->media_audio,
+
+            'media_video' => array_key_exists('media_video', $data)
+                ? $data['media_video']
+                : $question->media_video,
 
             'explanation' => $data['explanation']
                 ?? $question->explanation,
@@ -170,5 +176,43 @@ class QuestionService
     public function calculateScore(string $type, array $questionData, mixed $answer): float
     {
         return $this->scoringFactory->calculateScore($type, $questionData, $answer);
+    }
+
+    public function uploadQuestionMedia(\Illuminate\Http\UploadedFile $file, string $type, string $baseUrl = ''): array
+    {
+        $extension = strtolower($file->getClientOriginalExtension() ?: match ($type) {
+            'image' => 'png',
+            'audio' => 'mp3',
+            'video' => 'mp4',
+            default => 'bin',
+        });
+
+        $filename = \Illuminate\Support\Str::uuid() . '.' . $extension;
+        $subPath = "questions/{$type}s";
+        $storedOnS3 = false;
+
+        if (!empty(config('filesystems.disks.s3.bucket')) && !empty(config('filesystems.disks.s3.key'))) {
+            try {
+                $stored = \Illuminate\Support\Facades\Storage::disk('s3')->putFileAs($subPath, $file, $filename);
+                if ($stored) {
+                    $storedOnS3 = true;
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("MinIO S3 question media upload failed, falling back to public disk: " . $e->getMessage());
+            }
+        }
+
+        if (!$storedOnS3) {
+            \Illuminate\Support\Facades\Storage::disk('public')->putFileAs($subPath, $file, $filename);
+        }
+
+        $origin = rtrim($baseUrl ?: config('app.url'), '/');
+
+        return [
+            'url' => "{$origin}/api/questions/media/{$type}/{$filename}",
+            'type' => $type,
+            'original_name' => $file->getClientOriginalName(),
+            'size' => $file->getSize(),
+        ];
     }
 }

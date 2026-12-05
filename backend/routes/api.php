@@ -55,6 +55,7 @@ Route::middleware(['jwt.auth', 'throttle:api'])->group(function () {
 
     // Class Questions (Teacher + Admin)
     Route::middleware('role:teacher,admin')->group(function () {
+        Route::post('/questions/media', [QuestionController::class, 'uploadMedia']);
         Route::get('/teacher/questions', [QuestionController::class, 'indexClass']);
         Route::post('/teacher/questions', [QuestionController::class, 'storeClass']);
         Route::put('/teacher/questions/{id}', [QuestionController::class, 'updateClass']);
@@ -62,7 +63,10 @@ Route::middleware(['jwt.auth', 'throttle:api'])->group(function () {
         Route::get('/teacher/dashboard/stats', [TeacherDashboardController::class, 'getStats']);
     });
 
-    // Question details and check answer - All authenticated users
+    // Question media streaming & details - All authenticated users
+    Route::get('/questions/media/{type}/{filename}', [QuestionController::class, 'serveMedia'])
+        ->whereIn('type', ['image', 'audio', 'video'])
+        ->where('filename', '[A-Za-z0-9._-]+');
     Route::get('/questions/{id}', [QuestionController::class, 'show']);
     Route::post('/questions/{id}/check', [QuestionController::class, 'checkAnswer']);
 
@@ -133,6 +137,8 @@ Route::middleware(['jwt.auth', 'throttle:api'])->group(function () {
     Route::get('/classes/{class}/materials', [ClassController::class, 'materials']);
     Route::post('/classes/{class}/materials', [ClassController::class, 'storeMaterial']);
     Route::delete('/classes/{class}/materials/{material}', [ClassController::class, 'removeMaterial']);
+    Route::get('/materials/{material}/file/{filename?}', [ClassController::class, 'viewMaterial'])
+        ->where('filename', '.*');
 
     // Class Tests
     Route::get('/classes/{class}/tests', [ClassController::class, 'tests']);

@@ -1,13 +1,52 @@
-/* 1. Nhúng font chữ hệ thống luôn ở dòng đầu tiên */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* 1. Nhúng font chữ hỗ trợ dấu tiếng Việt rõ nét */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 /* 2. Nhúng lõi cấu trúc Tailwind CSS v4 */
 @import "tailwindcss";
 
-/* 3. Toàn bộ CSS viết tay hoặc cấu hình tùy biến khác */
+/* 3. Base Accessibility & Interaction Affordances (R-32, R-39) */
 @layer base {
   body {
     margin: 0;
     font-family: 'Inter', sans-serif;
+    color: #0f172a;
+    background-color: #f8fafc;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+/* Đảm bảo focus indicator luôn hiển thị rõ khi điều hướng bàn phím (R-32) */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #0066cc !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

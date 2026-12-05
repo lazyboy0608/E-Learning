@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { FiSearch, FiPlus, FiEdit2, FiTrash2, FiFileText, FiInbox } from 'react-icons/fi';
 import TeacherLayout from '../../../components/teacher/TeacherLayout';
 import Pagination from '../../../components/common/Pagination';
+import RichMathContent from '../../../components/common/math/RichMathContent';
 import questionApi from '../../../api/questionApi';
 
 const ITEMS_PER_PAGE = 10;
@@ -184,8 +185,17 @@ const QuestionListPage = () => {
                   <tbody className="divide-y divide-gray-200 bg-white">
                     {paginatedQuestions.map((question) => (
                       <tr key={question.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-6 py-4 text-sm text-gray-900 max-w-md truncate font-medium">
-                          {question.content}
+                        <td className="px-6 py-4 text-sm text-gray-900 max-w-md font-medium">
+                          <div className="truncate">
+                            <RichMathContent content={question.content} inline />
+                          </div>
+                          {(question.media_image || question.media_audio || question.media_video) && (
+                            <div className="flex gap-1.5 mt-1">
+                              {question.media_image && <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded bg-sky-50 text-sky-700 border border-sky-200">Ảnh</span>}
+                              {question.media_audio && <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded bg-blue-50 text-blue-700 border border-blue-200">Audio</span>}
+                              {question.media_video && <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded bg-purple-50 text-purple-700 border border-purple-200">Video</span>}
+                            </div>
+                          )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${getTypeBadge(question.type)}`}>

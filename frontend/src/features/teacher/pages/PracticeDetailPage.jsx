@@ -16,6 +16,8 @@ import {
   FiLayers
 } from 'react-icons/fi';
 import TeacherLayout from '../../../components/teacher/TeacherLayout';
+import RichMathContent from '../../../components/common/math/RichMathContent';
+import QuestionMediaDisplay from '../../../components/common/media/QuestionMediaDisplay';
 import { practiceApi } from '../../../api/practiceApi';
 
 const PracticeDetailPage = () => {
@@ -732,19 +734,11 @@ const PracticeDetailPage = () => {
                       marginBottom: '16px',
                       lineHeight: '1.5'
                     }}>
-                      {q.content}
+                      <RichMathContent content={q.content} />
                     </div>
 
-                    {/* Media ảnh nếu có */}
-                    {q.media_image && (
-                      <div style={{ marginBottom: '16px' }}>
-                        <img 
-                          src={q.media_image} 
-                          alt="Minh họa" 
-                          style={{ maxWidth: '100%', maxHeight: '300px', borderRadius: '8px', border: '1px solid #e2e8f0' }} 
-                        />
-                      </div>
-                    )}
+                    {/* Media Ảnh / Audio / Video nếu có */}
+                    <QuestionMediaDisplay question={q} compact />
 
                     {/* Chi tiết đáp án MCQ */}
                     {q.type === 'mcq' && options.length > 0 && (
@@ -787,7 +781,7 @@ const PracticeDetailPage = () => {
                               }}>
                                 {opt.key}
                               </span>
-                              <span>{opt.text}</span>
+                              <span><RichMathContent content={opt.text} inline /></span>
                               {isCorrect && (
                                 <span style={{ marginLeft: 'auto', fontSize: '12px', color: '#059669', fontWeight: '700' }}>
                                   ✓ Đáp án đúng

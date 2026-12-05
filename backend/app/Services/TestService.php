@@ -526,6 +526,7 @@ class TestService
                 'data' => $questionData,
                 'media_image' => $snapshot['media_image'] ?? $question->media_image,
                 'media_audio' => $snapshot['media_audio'] ?? $question->media_audio,
+                'media_video' => $snapshot['media_video'] ?? $question->media_video,
                 'explanation' => $snapshot['explanation'] ?? $question->explanation,
                 'user_answer' => $answer?->answer,
                 'is_correct' => $answer?->is_correct,
@@ -581,6 +582,7 @@ class TestService
                 'data' => $questionData,
                 'media_image' => $snapshot['media_image'] ?? $question?->media_image,
                 'media_audio' => $snapshot['media_audio'] ?? $question?->media_audio,
+                'media_video' => $snapshot['media_video'] ?? $question?->media_video,
                 'explanation' => $snapshot['explanation'] ?? $question?->explanation,
                 'user_answer' => $answer->answer,
                 'is_correct' => $answer->is_correct,
@@ -728,6 +730,7 @@ class TestService
             'data' => $questionData['data'] ?? $question->data,
             'media_image' => $question->media_image,
             'media_audio' => $question->media_audio,
+            'media_video' => $question->media_video,
             'explanation' => $question->explanation,
             'max_score' => $maxScore,
         ];
@@ -825,6 +828,7 @@ class TestService
                 'data' => $data,
                 'media_image' => $question->media_image,
                 'media_audio' => $question->media_audio,
+                'media_video' => $question->media_video,
                 'score' => $question->pivot->score ?? $question->score ?? 1,
                 'order_index' => $idx + 1,
             ];

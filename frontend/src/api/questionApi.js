@@ -53,6 +53,16 @@ export const questionApi = {
     const response = await apiClient.post(`/questions/${id}/check`, { answer });
     return response.data;
   },
+
+  uploadMedia: async (file, type) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('type', type);
+    const response = await apiClient.post('/questions/media', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
 };
 
 export default questionApi;

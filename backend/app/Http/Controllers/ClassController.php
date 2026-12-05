@@ -354,7 +354,87 @@ class ClassController extends Controller
         $perPage = (int) $request->input('per_page', 20);
         $announcements = $this->classService->getAnnouncements($classId, $perPage);
 
+        // Chuyển đổi các file_url cũ trỏ trực tiếp MinIO sang proxy URL sạch
+        $materialIds = collect($announcements->items())
+            ->where('type', 'material')
+            ->pluck('data.material_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($materialIds->isNotEmpty()) {
+            $materialsMap = \App\Models\ClassMaterial::whereIn('id', $materialIds)->get()->keyBy('id');
+            foreach ($announcements->items() as $item) {
+                $matId = $item->data['material_id'] ?? null;
+                if ($item->type === 'material' && $matId && isset($materialsMap[$matId])) {
+                    $data = $item->data;
+                    $data['file_url'] = $materialsMap[$matId]->getPublicViewUrl();
+                    $item->data = $data;
+                }
+            }
+        }
+
         return $this->successResponse($announcements, 'Lấy danh sách thông báo thành công.');
+    }
+
+    public function viewMaterial(Request $request, int $materialId, ?string $filename = null)
+    {
+        $user = $request->user();
+        $material = \App\Models\ClassMaterial::findOrFail($materialId);
+
+        if ($user->role !== 'admin' && !$this->classService->canAccessClass($user->id, $material->class_id)) {
+            return $this->errorResponse('Bạn không có quyền xem tài liệu này.', 403);
+        }
+
+        $fileUrl = $material->file_url;
+        if (!$fileUrl) {
+            return $this->errorResponse('Tài liệu không tồn tại.', 404);
+        }
+
+        if (!$material->isStoredFile()) {
+            return redirect()->away($fileUrl);
+        }
+
+        $bucket = config('filesystems.disks.s3.bucket');
+        $parsedPath = parse_url($fileUrl, PHP_URL_PATH) ?: '';
+        $disk = null;
+        $storagePath = null;
+
+        if ($bucket && str_contains($parsedPath, $bucket . '/')) {
+            $disk = 's3';
+            $storagePath = substr($parsedPath, strpos($parsedPath, $bucket . '/') + strlen($bucket) + 1);
+        } elseif (str_contains($parsedPath, '/storage/')) {
+            $storagePath = substr($parsedPath, strpos($parsedPath, '/storage/') + strlen('/storage/'));
+            $disk = \Illuminate\Support\Facades\Storage::disk('public')->exists($storagePath) ? 'public' : 's3';
+        }
+
+        if (!$disk || !$storagePath || !\Illuminate\Support\Facades\Storage::disk($disk)->exists($storagePath)) {
+            return $this->errorResponse('Không tìm thấy tệp tài liệu trên hệ thống lưu trữ.', 404);
+        }
+
+        $displayName = $material->original_name ?: ($material->title ? \Illuminate\Support\Str::slug($material->title) . '.pdf' : 'tai-lieu.pdf');
+        $displayName = basename(str_replace(['/', '\\'], '-', $displayName));
+        $asciiName = \Illuminate\Support\Str::ascii($displayName);
+        $mimeType = \Illuminate\Support\Facades\Storage::disk($disk)->mimeType($storagePath) ?: 'application/pdf';
+
+        $stream = \Illuminate\Support\Facades\Storage::disk($disk)->readStream($storagePath);
+        if (!$stream) {
+            return $this->errorResponse('Không thể đọc tệp tài liệu.', 500);
+        }
+
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+
+        return response()->stream(function () use ($stream) {
+            fpassthru($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }, 200, [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => $disposition . '; filename="' . addslashes($asciiName) . '"; filename*=UTF-8\'\'' . rawurlencode($displayName),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
     }
 
     public function storeAnnouncement(Request $request, int $classId): JsonResponse

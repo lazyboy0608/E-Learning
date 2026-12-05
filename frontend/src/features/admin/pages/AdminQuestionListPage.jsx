@@ -17,6 +17,7 @@ import {
 } from 'react-icons/fi';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import Pagination from '../../../components/common/Pagination';
+import RichMathContent from '../../../components/common/math/RichMathContent';
 import questionApi from '../../../api/questionApi';
 
 const ITEMS_PER_PAGE = 10;
@@ -599,10 +600,10 @@ const AdminQuestionListPage = () => {
                               maxWidth: '520px',
                               wordBreak: 'break-word'
                             }}>
-                              {question.content}
+                              <RichMathContent content={question.content} inline />
                             </div>
                             {question.subject?.name && (
-                              <div style={{ marginTop: '4px' }}>
+                              <div style={{ marginTop: '4px', display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                                 <span style={{
                                   fontSize: '11px',
                                   fontWeight: '600',
@@ -613,6 +614,9 @@ const AdminQuestionListPage = () => {
                                 }}>
                                   {question.subject.name}
                                 </span>
+                                {question.media_image && <span style={{ fontSize: '11px', fontWeight: '600', color: '#0369a1', backgroundColor: '#f0f9ff', padding: '2px 6px', borderRadius: '4px' }}>Ảnh</span>}
+                                {question.media_audio && <span style={{ fontSize: '11px', fontWeight: '600', color: '#1d4ed8', backgroundColor: '#eff6ff', padding: '2px 6px', borderRadius: '4px' }}>Audio</span>}
+                                {question.media_video && <span style={{ fontSize: '11px', fontWeight: '600', color: '#6d28d9', backgroundColor: '#f5f3ff', padding: '2px 6px', borderRadius: '4px' }}>Video</span>}
                               </div>
                             )}
                           </td>

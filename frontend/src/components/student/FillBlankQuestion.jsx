@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import RichMathContent from '../common/math/RichMathContent';
+import QuestionMediaDisplay from '../common/media/QuestionMediaDisplay';
 
 // Hỗ trợ cả __BLANK_N__ (backend mới) và ___ (backend cũ)
 const splitContent = (content) => {
@@ -11,7 +13,7 @@ const splitContent = (content) => {
   return content.split('___');
 };
 
-export function FillBlankQuestion({ question, onAnswer, answer = null, showResult = false, result = null }) {
+export function FillBlankQuestion({ question, onAnswer, answer = null, showResult = false }) {
   const { correct_answers = [], case_sensitive = false } = question.data || {};
   const contentParts = splitContent(question.content);
   const blankCount = contentParts.length - 1;
@@ -23,14 +25,14 @@ export function FillBlankQuestion({ question, onAnswer, answer = null, showResul
   };
 
   const [answers, setAnswers] = useState(normalizeAnswer(answer));
+  const [prevAnswer, setPrevAnswer] = useState(answer);
+  const [prevBlankCount, setPrevBlankCount] = useState(blankCount);
 
-  useEffect(() => {
-    if (Array.isArray(answer)) {
-      setAnswers(answer);
-    } else {
-      setAnswers(Array(blankCount).fill(''));
-    }
-  }, [answer, blankCount]);
+  if (answer !== prevAnswer || blankCount !== prevBlankCount) {
+    setPrevAnswer(answer);
+    setPrevBlankCount(blankCount);
+    setAnswers(normalizeAnswer(answer));
+  }
 
   const handleChange = (index, value) => {
     if (showResult) return;
@@ -81,7 +83,7 @@ export function FillBlankQuestion({ question, onAnswer, answer = null, showResul
       {/* Question instruction */}
       {blankCount === 0 && question.content && (
         <p style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '16px', lineHeight: '1.7' }}>
-          {question.content}
+          <RichMathContent content={question.content} />
         </p>
       )}
 
@@ -90,7 +92,7 @@ export function FillBlankQuestion({ question, onAnswer, answer = null, showResul
         <p style={{ fontSize: '16px', fontWeight: '500', color: '#111827', lineHeight: '2.2', marginBottom: '12px' }}>
           {contentParts.map((part, index) => (
             <span key={index}>
-              {part}
+              <RichMathContent content={part} inline />
               {index < contentParts.length - 1 && (
                 <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', verticalAlign: 'middle', margin: '0 4px' }}>
                   <input
@@ -106,7 +108,7 @@ export function FillBlankQuestion({ question, onAnswer, answer = null, showResul
                   {/* Hiện đáp án đúng bên dưới ô khi sai */}
                   {showResult && !isBlankCorrect(index) && correct_answers[index] && (
                     <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '600', marginTop: '2px', whiteSpace: 'nowrap' }}>
-                      {correct_answers[index]}
+                      <RichMathContent content={correct_answers[index]} inline />
                     </span>
                   )}
                 </span>
@@ -116,17 +118,7 @@ export function FillBlankQuestion({ question, onAnswer, answer = null, showResul
         </p>
       )}
 
-      {question.media_image && (
-        <img
-          src={question.media_image}
-          alt="Hình minh họa"
-          style={{ maxWidth: '100%', borderRadius: '8px', marginBottom: '16px', border: '1px solid #e5e7eb' }}
-        />
-      )}
-
-      {question.media_audio && (
-        <audio controls src={question.media_audio} style={{ width: '100%', marginBottom: '16px' }} />
-      )}
+      <QuestionMediaDisplay question={question} />
 
       {/* Summary feedback */}
       {showResult && blankCount > 0 && (
@@ -140,7 +132,7 @@ export function FillBlankQuestion({ question, onAnswer, answer = null, showResul
           fontWeight: '600',
           color: allCorrect ? '#166534' : '#991b1b',
         }}>
-          {allCorrect ? 'Tất cả đáp án đều chính xác!' : 'Một số đáp án chưa đúng — hãy kiểm tra các ô màu đỏ.'}
+          {allCorrect ? 'Tất cả đáp án đều chính xác!' : 'Một số đáp án chưa đúng, hãy kiểm tra các ô màu đỏ.'}
         </div>
       )}
 
@@ -154,7 +146,7 @@ export function FillBlankQuestion({ question, onAnswer, answer = null, showResul
           borderRadius: '8px',
         }}>
           <p style={{ fontSize: '13px', color: '#1e40af', margin: 0 }}>
-            <strong>Giải thích:</strong> {question.explanation}
+            <strong>Giải thích:</strong> <RichMathContent content={question.explanation} inline />
           </p>
         </div>
       )}

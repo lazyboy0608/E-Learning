@@ -1,3 +1,5 @@
+import RichMathContent from '../common/math/RichMathContent';
+
 export function AnswerFeedback({ result }) {
   if (!result) return null;
 
@@ -23,7 +25,9 @@ export function AnswerFeedback({ result }) {
       {result.explanation && (
         <div className="mt-3 text-gray-700">
           <strong>Giải thích:</strong>
-          <p className="mt-1">{result.explanation}</p>
+          <p className="mt-1">
+            <RichMathContent content={result.explanation} />
+          </p>
         </div>
       )}
 
@@ -31,9 +35,11 @@ export function AnswerFeedback({ result }) {
         <div className="mt-2 text-gray-700">
           <strong>Đáp án đúng:</strong>
           <p className="mt-1">
-            {typeof result.correct_answer === 'object'
-              ? JSON.stringify(result.correct_answer)
-              : result.correct_answer}
+            {typeof result.correct_answer === 'object' ? (
+              JSON.stringify(result.correct_answer)
+            ) : (
+              <RichMathContent content={result.correct_answer} inline />
+            )}
           </p>
         </div>
       )}

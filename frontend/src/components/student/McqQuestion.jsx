@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { FiCheck, FiX, FiAlertCircle } from 'react-icons/fi';
+import RichMathContent from '../common/math/RichMathContent';
+import QuestionMediaDisplay from '../common/media/QuestionMediaDisplay';
 
 // Styles dùng chung
 const optionBase = {
@@ -63,12 +65,13 @@ export function McqQuestion({ question, onAnswer, answer = null, showResult = fa
   const [selectedAnswers, setSelectedAnswers] = useState(
     Array.isArray(answer) ? answer : (answer ? [answer] : [])
   );
+  const [prevAnswer, setPrevAnswer] = useState(answer);
+  if (answer !== prevAnswer) {
+    setPrevAnswer(answer);
+    setSelectedAnswers(Array.isArray(answer) ? answer : (answer ? [answer] : []));
+  }
   const { options = [], correct_answers: correctAnswers = [] } = question.data || {};
   const isMultiple = correctAnswers.length > 1;
-
-  useEffect(() => {
-    setSelectedAnswers(Array.isArray(answer) ? answer : (answer ? [answer] : []));
-  }, [answer]);
 
   const handleToggle = (optionId) => {
     if (showResult) return;
@@ -112,25 +115,11 @@ export function McqQuestion({ question, onAnswer, answer = null, showResult = fa
       {/* Question content */}
       {question.content && (
         <p style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '20px', lineHeight: '1.6' }}>
-          {question.content}
+          <RichMathContent content={question.content} />
         </p>
       )}
 
-      {question.media_image && (
-        <img
-          src={question.media_image}
-          alt="Hình minh họa"
-          style={{ maxWidth: '100%', borderRadius: '8px', marginBottom: '16px', border: '1px solid #e5e7eb' }}
-        />
-      )}
-
-      {question.media_audio && (
-        <audio
-          controls
-          src={question.media_audio}
-          style={{ width: '100%', marginBottom: '16px' }}
-        />
-      )}
+      <QuestionMediaDisplay question={question} />
 
       {/* Type hint */}
       {isMultiple && !showResult && (
@@ -166,7 +155,7 @@ export function McqQuestion({ question, onAnswer, answer = null, showResult = fa
                 {displayLabel}
               </span>
               <span style={{ fontSize: '15px', color: '#111827', fontWeight: '500', flex: 1 }}>
-                {option.text}
+                <RichMathContent content={option.text} inline />
               </span>
               {showResult && getResultIcon(option)}
             </button>
@@ -184,7 +173,7 @@ export function McqQuestion({ question, onAnswer, answer = null, showResult = fa
           borderRadius: '8px',
         }}>
           <p style={{ fontSize: '13px', color: '#166534', margin: 0 }}>
-            <strong>Đáp án đúng:</strong> {correctAnswerDisplay}
+            <strong>Đáp án đúng:</strong> <RichMathContent content={correctAnswerDisplay} inline />
           </p>
         </div>
       )}
@@ -199,7 +188,7 @@ export function McqQuestion({ question, onAnswer, answer = null, showResult = fa
           borderRadius: '8px',
         }}>
           <p style={{ fontSize: '13px', color: '#1e40af', margin: 0 }}>
-            <strong>Giải thích:</strong> {question.explanation}
+            <strong>Giải thích:</strong> <RichMathContent content={question.explanation} inline />
           </p>
         </div>
       )}

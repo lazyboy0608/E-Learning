@@ -37,9 +37,22 @@ if (-not (Test-Path $FRONTEND_DIR)) {
     exit 1
 }
 
-# 2. Kiem tra MySQL Database (Port 3306)
+# 2. Kiem tra va tu dong khoi dong MySQL Database (Port 3306)
 $mysqlPort = 3306
 $mysqlActive = Get-NetTCPConnection -LocalPort $mysqlPort -State Listen -ErrorAction SilentlyContinue
+if (-not $mysqlActive) {
+    $xamppMysqlStart = "C:\xampp\mysql_start.bat"
+    if (Test-Path $xamppMysqlStart) {
+        Write-Host "[INFO] Cong 3306 (MySQL) chua bat. Dang tu dong khoi dong XAMPP MySQL..." -ForegroundColor Yellow
+        Start-Process -FilePath $xamppMysqlStart -WindowStyle Hidden
+        for ($i = 0; $i -lt 10; $i++) {
+            Start-Sleep -Milliseconds 500
+            $mysqlActive = Get-NetTCPConnection -LocalPort $mysqlPort -State Listen -ErrorAction SilentlyContinue
+            if ($mysqlActive) { break }
+        }
+    }
+}
+
 if (-not $mysqlActive) {
     Write-Host "[CANH BAO] Khong thay cong 3306 (MySQL) hoat dong!" -ForegroundColor Yellow
     Write-Host "  -> Hay dam bao ban da BAT MySQL trong XAMPP hoac Laragon." -ForegroundColor Yellow
@@ -159,7 +172,10 @@ Write-Host "[2/5] Dang khoi dong Redis Cache (Port 6379)..." -ForegroundColor Ye
 $redisPort = 6379
 $redisInUse = Get-NetTCPConnection -LocalPort $redisPort -State Listen -ErrorAction SilentlyContinue
 
+$redisActive = $false
+
 if ($redisInUse) {
+    $redisActive = $true
     Write-Host "  [!] Cong $redisPort da co dich vu chay. Redis da san sang." -ForegroundColor Green
 } else {
     $dockerService = Get-Service com.docker.service -ErrorAction SilentlyContinue
@@ -180,9 +196,23 @@ if ($redisInUse) {
     }
 
     if ($redisStarted) {
+        $redisActive = $true
         Write-Host "  [OK] Redis Docker container (smartedu-redis) da khoi dong tai: 127.0.0.1:$redisPort" -ForegroundColor Green
     } else {
-        Write-Host "  [CANH BAO] Chua bat Docker Desktop cho Redis. He thong tu dong Failover sang Database Cache." -ForegroundColor Yellow
+        Write-Host "  [THONG BAO] Redis chua bat -> Tu dong chuyen CACHE_STORE=file (toc do cao, khong bi delay)." -ForegroundColor Yellow
+    }
+}
+
+# Tu dong cap nhat CACHE_STORE trong backend/.env theo trang thai Redis thuc te
+$envPath = Join-Path $BACKEND_DIR ".env"
+if (Test-Path $envPath) {
+    $targetStore = if ($redisActive) { "redis" } else { "file" }
+    $envContent = Get-Content $envPath -Raw
+    if ($envContent -match "CACHE_STORE=\w+") {
+        $newEnvContent = $envContent -replace "CACHE_STORE=\w+", "CACHE_STORE=$targetStore"
+        if ($newEnvContent -ne $envContent) {
+            Set-Content -Path $envPath -Value $newEnvContent -NoNewline
+        }
     }
 }
 

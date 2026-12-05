@@ -191,4 +191,69 @@ class ClassMaterialAndAnnouncementTest extends TestCase
             'original_name' => 'bai_giang_hinh_hoc.pdf',
         ]);
     }
+
+    public function test_material_proxy_hides_minio_uuid_and_enforces_access_control()
+    {
+        Storage::fake('s3');
+        Storage::fake('public');
+
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $studentInClass = User::factory()->create(['role' => 'student']);
+        $outsider = User::factory()->create(['role' => 'student']);
+
+        $class = ClassModel::create([
+            'name' => 'Lớp Bảo Mật Tài Liệu',
+            'created_by' => $teacher->id,
+            'class_code' => 'SECMAT1',
+        ]);
+
+        \App\Models\ClassUser::create([
+            'class_id' => $class->id,
+            'user_id' => $studentInClass->id,
+            'role' => 'student',
+        ]);
+
+        $file = UploadedFile::fake()->create('Nguyen-Hoang-Viet.pdf', 120, 'application/pdf');
+        $service = app(\App\Services\ClassService::class);
+        $material = $service->addMaterial($class->id, [
+            'title' => 'Tài liệu mẫu',
+            'type' => 'pdf',
+        ], $file);
+
+        // 1. Public view URL must NOT expose MinIO port/bucket/UUID, must end with original filename
+        $publicUrl = $material->getPublicViewUrl();
+        $this->assertStringContainsString("/api/materials/{$material->id}/file/Nguyen-Hoang-Viet.pdf", $publicUrl);
+        $this->assertStringNotContainsString(':9000', $publicUrl);
+        $this->assertStringNotContainsString('smartedu-materials', $publicUrl);
+
+        // 2. Enrolled student can stream the PDF with inline Content-Disposition and original filename
+        $jwtService = app(\App\Services\JwtService::class);
+        $studentToken = $jwtService->generateAccessToken($studentInClass);
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $studentToken,
+        ])->get("/api/materials/{$material->id}/file/Nguyen-Hoang-Viet.pdf");
+
+        $response->assertStatus(200);
+        $contentDisposition = $response->headers->get('Content-Disposition');
+        $this->assertStringContainsString('inline', $contentDisposition);
+        $this->assertStringContainsString('Nguyen-Hoang-Viet.pdf', $contentDisposition);
+
+        // 2b. Download mode (?download=1) returns attachment disposition with original filename
+        $dlResponse = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $studentToken,
+        ])->get("/api/materials/{$material->id}/file/Nguyen-Hoang-Viet.pdf?download=1");
+        $dlResponse->assertStatus(200);
+        $dlDisposition = $dlResponse->headers->get('Content-Disposition');
+        $this->assertStringContainsString('attachment', $dlDisposition);
+        $this->assertStringContainsString('Nguyen-Hoang-Viet.pdf', $dlDisposition);
+
+        // 3. Outsider student NOT in the class gets 403 Forbidden
+        $outsiderToken = $jwtService->generateAccessToken($outsider);
+        $forbidden = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $outsiderToken,
+        ])->get("/api/materials/{$material->id}/file/Nguyen-Hoang-Viet.pdf");
+
+        $forbidden->assertStatus(403);
+    }
 }
