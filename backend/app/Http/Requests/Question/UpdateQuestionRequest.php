@@ -16,7 +16,7 @@ class UpdateQuestionRequest extends FormRequest
         return [
             'subject_id' => ['sometimes', 'integer', 'exists:subjects,id'],
             'type' => ['sometimes', 'in:mcq,fill_blank,matching,table_fill'],
-            'content' => ['sometimes', 'string', 'max:1000'],
+            'content' => ['sometimes', 'string', 'max:5000'],
             'media_image' => ['nullable', 'string', 'max:500'],
             'media_audio' => ['nullable', 'string', 'max:500'],
             'media_video' => ['nullable', 'string', 'max:500'],

@@ -16,7 +16,7 @@ class CreateQuestionRequest extends FormRequest
         return [
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
             'type' => ['required', 'in:mcq,fill_blank,matching,table_fill'],
-            'content' => ['required', 'string', 'max:1000'],
+            'content' => ['required', 'string', 'max:5000'],
             'media_image' => ['nullable', 'string', 'max:500'],
             'media_audio' => ['nullable', 'string', 'max:500'],
             'media_video' => ['nullable', 'string', 'max:500'],

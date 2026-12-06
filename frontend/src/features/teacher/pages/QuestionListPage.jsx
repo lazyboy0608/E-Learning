@@ -1,16 +1,20 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiSearch, FiPlus, FiEdit2, FiTrash2, FiFileText, FiInbox } from 'react-icons/fi';
+import { FiSearch, FiPlus, FiEdit2, FiTrash2, FiFileText, FiInbox, FiCpu } from 'react-icons/fi';
 import TeacherLayout from '../../../components/teacher/TeacherLayout';
 import Pagination from '../../../components/common/Pagination';
 import RichMathContent from '../../../components/common/math/RichMathContent';
+import AiPdfImportModal from '../../../components/common/ai/AiPdfImportModal';
 import questionApi from '../../../api/questionApi';
+import subjectApi from '../../../api/subjectApi';
 
 const ITEMS_PER_PAGE = 10;
 
 const QuestionListPage = () => {
   const navigate = useNavigate();
   const [questions, setQuestions] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all');
@@ -23,10 +27,14 @@ const QuestionListPage = () => {
   const fetchQuestions = async () => {
     try {
       setLoading(true);
-      const response = await questionApi.getClassQuestions({ per_page: 1000 });
+      const [response, subjectsRes] = await Promise.all([
+        questionApi.getClassQuestions({ per_page: 1000 }),
+        subjectApi.getSubjects(),
+      ]);
       if (response.success) {
         setQuestions(response.data || []);
       }
+      setSubjects(subjectsRes?.data || subjectsRes || []);
     } catch (error) {
       console.error('Failed to fetch questions:', error);
     } finally {
@@ -112,13 +120,23 @@ const QuestionListPage = () => {
             <h1 style={{ fontSize: '24px', fontWeight: '700', color: '#111827', margin: '0 0 4px 0' }}>Quản lý câu hỏi</h1>
             <p style={{ fontSize: '13px', color: '#64748b', margin: 0 }}>Ngân hàng câu hỏi của giáo viên phục vụ tạo bài kiểm tra và bài ôn tập</p>
           </div>
-          <button
-            onClick={() => navigate('/teacher/questions/create')}
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: '600', borderRadius: '8px', border: 'none', cursor: 'pointer', boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', whiteSpace: 'nowrap' }}
-          >
-            <FiPlus style={{ fontSize: '18px' }} />
-            Tạo câu hỏi mới
-          </button>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setAiModalOpen(true)}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', backgroundColor: '#eff6ff', color: '#1d4ed8', fontWeight: '600', borderRadius: '8px', border: '1px solid #bfdbfe', cursor: 'pointer', whiteSpace: 'nowrap' }}
+            >
+              <FiCpu style={{ fontSize: '17px' }} />
+              Nhập câu hỏi PDF bằng AI
+            </button>
+            <button
+              onClick={() => navigate('/teacher/questions/create')}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: '600', borderRadius: '8px', border: 'none', cursor: 'pointer', boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', whiteSpace: 'nowrap' }}
+            >
+              <FiPlus style={{ fontSize: '18px' }} />
+              Tạo câu hỏi mới
+            </button>
+          </div>
         </div>
 
         {/* Tầng 2: Bộ lọc */}
@@ -242,6 +260,21 @@ const QuestionListPage = () => {
         </div>
 
       </div>
+
+      <AiPdfImportModal
+        isOpen={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        subjects={subjects}
+        scopeLabel="Ngân hàng câu hỏi giáo viên (scope = class)"
+        onImported={(result) => {
+          const created = result?.questions || [];
+          if (created.length > 0) {
+            setQuestions((prev) => [...created, ...prev]);
+          } else {
+            fetchQuestions();
+          }
+        }}
+      />
     </TeacherLayout>
   );
 };

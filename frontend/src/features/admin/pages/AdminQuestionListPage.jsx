@@ -13,18 +13,23 @@ import {
   FiRefreshCw, 
   FiAlertTriangle,
   FiHash,
-  FiBookOpen
+  FiBookOpen,
+  FiCpu
 } from 'react-icons/fi';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import Pagination from '../../../components/common/Pagination';
 import RichMathContent from '../../../components/common/math/RichMathContent';
+import AiPdfImportModal from '../../../components/common/ai/AiPdfImportModal';
 import questionApi from '../../../api/questionApi';
+import subjectApi from '../../../api/subjectApi';
 
 const ITEMS_PER_PAGE = 10;
 
 const AdminQuestionListPage = () => {
   const navigate = useNavigate();
   const [questions, setQuestions] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   
@@ -45,10 +50,14 @@ const AdminQuestionListPage = () => {
   const fetchQuestions = async () => {
     try {
       setLoading(true);
-      const response = await questionApi.getSystemQuestions({ per_page: 1000 });
+      const [response, subjectsRes] = await Promise.all([
+        questionApi.getSystemQuestions({ per_page: 1000 }),
+        subjectApi.getSubjects(),
+      ]);
       if (response.success) {
         setQuestions(response.data || []);
       }
+      setSubjects(subjectsRes?.data || subjectsRes || []);
     } catch (error) {
       console.error('Failed to fetch system questions:', error);
     } finally {
@@ -196,7 +205,27 @@ const AdminQuestionListPage = () => {
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setAiModalOpen(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '10px 16px',
+                backgroundColor: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                borderRadius: '10px',
+                color: '#1d4ed8',
+                fontSize: '13px',
+                fontWeight: '600',
+                cursor: 'pointer',
+              }}
+            >
+              <FiCpu />
+              Nhập PDF bằng AI
+            </button>
             <button
               onClick={handleRefresh}
               disabled={refreshing}
@@ -810,6 +839,21 @@ const AdminQuestionListPage = () => {
         )}
 
       </div>
+
+      <AiPdfImportModal
+        isOpen={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        subjects={subjects}
+        scopeLabel="Ngân hàng câu hỏi hệ thống (scope = system)"
+        onImported={(result) => {
+          const created = result?.questions || [];
+          if (created.length > 0) {
+            setQuestions((prev) => [...created, ...prev]);
+          } else {
+            fetchQuestions();
+          }
+        }}
+      />
     </AdminLayout>
   );
 };

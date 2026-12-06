@@ -1,6 +1,6 @@
 # ============================================================================
 # E-LEARNING SYSTEM - STOP ALL SERVICES
-# Tat tat ca Backend (Laravel), WebSocket (Reverb) va Frontend (React Vite)
+# Tat tat ca Backend (Laravel), AI Service (FastAPI), WebSocket (Reverb) va Frontend (React Vite)
 # ============================================================================
 
 $ErrorActionPreference = "Continue"
@@ -48,12 +48,12 @@ if (Test-Path $PID_FILE) {
 }
 
 # ============================================================================
-# Cach 2: Giai phong triet de cac Port mang (8000, 8080, 5173, 9000, 9001)
+# Cach 2: Giai phong triet de cac Port mang (8000, 8001, 8080, 5173, 9000, 9001)
 # ============================================================================
 Write-Host ""
-Write-Host "[2/3] Dang kiem tra va giai phong cac cong mang (8000, 8080, 5173, 9000, 9001)..." -ForegroundColor Yellow
+Write-Host "[2/3] Dang kiem tra va giai phong cac cong mang (8000, 8001, 8080, 5173, 9000, 9001)..." -ForegroundColor Yellow
 
-$portsToCheck = @(8000, 8080, 5173, 9000, 9001)
+$portsToCheck = @(8000, 8001, 8080, 5173, 9000, 9001)
 
 foreach ($port in $portsToCheck) {
     $connections = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
@@ -107,7 +107,7 @@ $cmdProcs = Get-Process -Name "cmd" -ErrorAction SilentlyContinue
 foreach ($cmd in $cmdProcs) {
     try {
         $title = $cmd.MainWindowTitle
-        if ($title -match "Laravel Backend|Apache Multi-Threaded Backend|Reverb WebSocket|React Frontend|MinIO Storage") {
+        if ($title -match "Laravel Backend|Apache Multi-Threaded Backend|SmartEdu AI Service|Reverb WebSocket|React Frontend|MinIO Storage") {
             Stop-Process -Id $cmd.Id -Force -ErrorAction SilentlyContinue
             Write-Host "  -> Da tat cua so cmd: $title (PID: $($cmd.Id))" -ForegroundColor Green
             $killedCount++

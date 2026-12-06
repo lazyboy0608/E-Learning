@@ -19,7 +19,7 @@ class JwtService
 
     public function __construct()
     {
-        $rawSecret = env('JWT_SECRET') ?: config('app.key');
+        $rawSecret = (string) (env('JWT_SECRET') ?: config('app.key') ?: '');
 
         if (str_starts_with($rawSecret, 'base64:')) {
             $this->secretKey = base64_decode(substr($rawSecret, 7));

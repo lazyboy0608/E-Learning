@@ -55,6 +55,8 @@ Route::middleware(['jwt.auth', 'throttle:api'])->group(function () {
 
     // Class Questions (Teacher + Admin)
     Route::middleware('role:teacher,admin')->group(function () {
+        Route::post('/ai/parse-pdf', [App\Http\Controllers\AiQuestionImportController::class, 'parsePdf']);
+        Route::post('/ai/questions/bulk-commit', [App\Http\Controllers\AiQuestionImportController::class, 'bulkCommit']);
         Route::post('/questions/media', [QuestionController::class, 'uploadMedia']);
         Route::get('/teacher/questions', [QuestionController::class, 'indexClass']);
         Route::post('/teacher/questions', [QuestionController::class, 'storeClass']);

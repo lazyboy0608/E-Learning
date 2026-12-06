@@ -12,8 +12,10 @@ import {
   FiCheckSquare,
   FiSquare,
   FiPlusCircle,
+  FiCpu,
 } from "react-icons/fi";
 import TeacherLayout from "../../../components/teacher/TeacherLayout";
+import AiPdfImportModal from "../../../components/common/ai/AiPdfImportModal";
 import { testApi } from "../../../api/testApi";
 import { questionApi } from "../../../api/questionApi";
 import subjectApi from "../../../api/subjectApi";
@@ -45,6 +47,7 @@ export function CreateTestPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [aiModalOpen, setAiModalOpen] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -903,6 +906,27 @@ export function CreateTestPage() {
               </div>
               <button
                 type="button"
+                onClick={() => setAiModalOpen(true)}
+                style={{
+                  height: "36px",
+                  backgroundColor: "#eff6ff",
+                  color: "#1d4ed8",
+                  border: "1px solid #bfdbfe",
+                  borderRadius: "10px",
+                  fontSize: "13px",
+                  fontWeight: "600",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "0 14px",
+                  flexShrink: 0,
+                }}
+              >
+                <FiCpu /> Nhập PDF bằng AI
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate("/teacher/questions/create")}
                 style={{
                   height: "36px",
@@ -1106,6 +1130,26 @@ export function CreateTestPage() {
           </div>
         </div>
       </form>
+
+      <AiPdfImportModal
+        isOpen={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        subjects={subjects}
+        defaultSubjectId={formData.subject_id}
+        scopeLabel="Ngân hàng câu hỏi giáo viên (scope = class)"
+        onImported={(result, usedSubjectId) => {
+          const created = result?.questions || [];
+          const createdIds = result?.question_ids || [];
+          if (created.length > 0) {
+            setAvailableQuestions((prev) => [...created, ...prev]);
+          }
+          setFormData((prev) => ({
+            ...prev,
+            subject_id: prev.subject_id || String(usedSubjectId || ''),
+            question_ids: Array.from(new Set([...prev.question_ids, ...createdIds])),
+          }));
+        }}
+      />
     </TeacherLayout>
   );
 }

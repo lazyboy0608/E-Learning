@@ -12,6 +12,7 @@ if (-not $PROJECT_ROOT) {
 
 $BACKEND_DIR = Join-Path $PROJECT_ROOT "backend"
 $FRONTEND_DIR = Join-Path $PROJECT_ROOT "frontend"
+$AI_SERVICE_DIR = Join-Path $PROJECT_ROOT "ai-service"
 $PID_FILE = Join-Path $PROJECT_ROOT ".pids.txt"
 
 Clear-Host
@@ -289,6 +290,28 @@ if ($frontendInUse) {
     Write-Host "  [OK] Frontend da khoi dong tai: http://localhost:$frontendPort" -ForegroundColor Green
 }
 
+# ============================================================================
+# BUOC 5: KHOI DONG AI SERVICE (FastAPI + Gemini - Port 8001)
+# ============================================================================
+$aiPort = 8001
+$aiPython = Join-Path $AI_SERVICE_DIR ".venv\Scripts\python.exe"
+if ((Test-Path $AI_SERVICE_DIR) -and (Test-Path $aiPython)) {
+    Write-Host ""
+    Write-Host "[6/6] Dang khoi dong AI Service (FastAPI + Gemini - Port $aiPort)..." -ForegroundColor Yellow
+    $aiInUse = Get-NetTCPConnection -LocalPort $aiPort -State Listen -ErrorAction SilentlyContinue
+    if ($aiInUse) {
+        Write-Host "  [!] Cong $aiPort da co dich vu chay. AI Service co the da duoc bat truoc." -ForegroundColor Yellow
+    } else {
+        $aiJob = Start-Process -FilePath "cmd.exe" `
+            -ArgumentList "/k title SmartEdu AI Service - Port $aiPort && cd /d `"$AI_SERVICE_DIR`" && `"$aiPython`" -m uvicorn app.main:app --host 127.0.0.1 --port $aiPort" `
+            -PassThru `
+            -WindowStyle Minimized
+
+        $pids += $aiJob.Id
+        Write-Host "  [OK] AI Service da khoi dong tai: http://127.0.0.1:$aiPort" -ForegroundColor Green
+    }
+}
+
 # Luu danh sach PID ra file de stop-all su dung
 if ($pids.Count -gt 0) {
     $pids | Out-File -FilePath $PID_FILE -Encoding UTF8
@@ -303,6 +326,7 @@ Write-Host "  * MinIO (Object Storage): http://localhost:9000 (Console: http://l
 Write-Host "  * Redis (Cache Server):   127.0.0.1:6379 (Failover: Database)" -ForegroundColor White
 Write-Host "  * Frontend (Website):     http://localhost:5173" -ForegroundColor White
 Write-Host "  * Backend (REST API):     http://localhost:8000 (Apache Multi-Threaded)" -ForegroundColor White
+Write-Host "  * AI Service (Gemini):    http://127.0.0.1:8001" -ForegroundColor White
 Write-Host "  * Reverb (WebSocket):     http://localhost:8080" -ForegroundColor White
 Write-Host ""
 Write-Host "  -> Dang tu dong mo trinh duyet web den he thong..." -ForegroundColor Gray

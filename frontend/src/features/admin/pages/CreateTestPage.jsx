@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   FiPlus, FiTrash2, FiSearch, FiArrowLeft, FiSave,
-  FiClock, FiCalendar, FiBookOpen, FiCheckSquare, FiSquare, FiPlusCircle
+  FiClock, FiCalendar, FiBookOpen, FiCheckSquare, FiSquare, FiPlusCircle, FiCpu
 } from 'react-icons/fi';
 import AdminLayout from '../../../components/admin/AdminLayout';
+import AiPdfImportModal from '../../../components/common/ai/AiPdfImportModal';
 import { testApi } from '../../../api/testApi';
 import { questionApi } from '../../../api/questionApi';
 import subjectApi from '../../../api/subjectApi';
@@ -33,6 +34,7 @@ export function AdminCreateTestPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [aiModalOpen, setAiModalOpen] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -372,6 +374,13 @@ export function AdminCreateTestPage() {
               </div>
               <button
                 type="button"
+                onClick={() => setAiModalOpen(true)}
+                style={{ height: '36px', backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: '10px', fontSize: '13px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', padding: '0 14px', flexShrink: 0 }}
+              >
+                <FiCpu /> Nhập PDF bằng AI
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate('/admin/questions/create')}
                 style={{ height: '36px', backgroundColor: '#4f46e5', color: '#fff', border: 'none', borderRadius: '10px', fontSize: '13px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', padding: '0 14px', flexShrink: 0, boxShadow: '0 1px 3px rgba(79,70,229,0.3)' }}
               >
@@ -453,6 +462,26 @@ export function AdminCreateTestPage() {
         </div>
 
       </form>
+
+      <AiPdfImportModal
+        isOpen={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        subjects={subjects}
+        defaultSubjectId={formData.subject_id}
+        scopeLabel="Ngân hàng câu hỏi hệ thống (scope = system)"
+        onImported={(result, usedSubjectId) => {
+          const created = result?.questions || [];
+          const createdIds = result?.question_ids || [];
+          if (created.length > 0) {
+            setAvailableQuestions((prev) => [...created, ...prev]);
+          }
+          setFormData((prev) => ({
+            ...prev,
+            subject_id: prev.subject_id || String(usedSubjectId || ''),
+            question_ids: Array.from(new Set([...prev.question_ids, ...createdIds])),
+          }));
+        }}
+      />
     </AdminLayout>
   );
 }
