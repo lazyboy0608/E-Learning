@@ -15,7 +15,8 @@ from app.services.gemini_extractor import (
 
 class Settings(BaseSettings):
     gemini_api_key: str = ""
-    gemini_model_fast: str = "gemini-3.5-flash-lite"
+    gemini_model_fast: str = "gemini-3.5-flash"
+    gemini_model_fallbacks: str = "gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.6-flash,gemini-3.1-flash-lite,gemini-2.5-flash-lite"
     internal_api_token: str = "smartedu-ai-internal-secret"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -65,11 +66,13 @@ async def parse_pdf(
         raise HTTPException(status_code=422, detail="Dung lượng PDF vượt quá 20MB.")
 
     try:
+        fallback_list = [m.strip() for m in settings.gemini_model_fallbacks.split(",") if m.strip()]
         return extract_questions_from_pdf(
             pdf_bytes=pdf_bytes,
             subject_name=subject_name,
             api_key=settings.gemini_api_key,
             model_name=settings.gemini_model_fast,
+            fallback_models=fallback_list,
             use_ocr_markdown=use_ocr_markdown,
         )
     except GeminiRateLimitError as exc:

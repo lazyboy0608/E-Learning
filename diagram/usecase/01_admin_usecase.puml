@@ -1,22 +1,26 @@
 @startuml admin_usecase
-title Sơ đồ Use Case - Quản trị Hệ thống (Admin) - SmartEdu
+title Sơ đồ Use Case - Quản trị Hệ thống (Quản trị viên) - SmartEdu
 
 left to right direction
 skinparam packageStyle rectangle
 skinparam actorStyle awesome
 
-actor "Quản trị viên\n(Admin)" as Admin
+actor "Quản trị viên" as Admin
 
 rectangle "Hệ thống E-Learning SmartEdu" {
 
+    ' Phân hệ Xác thực
+    package "Xác thực & Tài khoản" {
+        usecase "Đăng nhập hệ thống" as UC_Login
+        usecase "Đăng xuất" as UC_Logout
+    }
+
     ' Phân hệ Quản lý Người dùng
     package "Quản lý Người dùng" {
-        usecase "Quản lý người dùng" as UC_ManageUsers
-        usecase "Xem danh sách người dùng" as UC_ViewUsers
-        usecase "Xem danh sách giáo viên" as UC_ViewTeachers
-        usecase "Xem danh sách học sinh" as UC_ViewStudents
-        usecase "Xem chi tiết người dùng" as UC_ViewUserDetail
-        usecase "Cập nhật thông tin người dùng" as UC_UpdateUser
+        usecase "Quản lý tài khoản người dùng" as UC_ManageUsers
+        usecase "Xem danh sách giáo viên và học sinh" as UC_ViewUsers
+        usecase "Xem chi tiết tài khoản" as UC_ViewUserDetail
+        usecase "Cập nhật thông tin tài khoản" as UC_UpdateUser
         usecase "Xóa tài khoản người dùng" as UC_DeleteUser
     }
 
@@ -24,35 +28,37 @@ rectangle "Hệ thống E-Learning SmartEdu" {
     package "Ngân hàng Câu hỏi Hệ thống" {
         usecase "Quản lý câu hỏi hệ thống" as UC_ManageSysQuestions
         usecase "Tạo câu hỏi hệ thống mới" as UC_CreateSysQuestion
+        usecase "Nhập câu hỏi tự động từ tệp PDF" as UC_ImportPdfQuestion
+        usecase "Đính kèm tệp đa phương tiện cho câu hỏi" as UC_UploadQMedia
         usecase "Cập nhật câu hỏi hệ thống" as UC_UpdateSysQuestion
         usecase "Xóa câu hỏi hệ thống" as UC_DeleteSysQuestion
-        usecase "Lọc câu hỏi theo môn/khối lớp" as UC_FilterQuestions
+        usecase "Lọc câu hỏi theo môn học và loại câu hỏi" as UC_FilterQuestions
+    }
+
+    ' Phân hệ Quản lý Đề kiểm tra Hệ thống
+    package "Quản lý Đề kiểm tra Hệ thống" {
+        usecase "Quản lý bài kiểm tra hệ thống" as UC_ManageSysTests
+        usecase "Tạo bài kiểm tra hệ thống" as UC_CreateSysTest
+        usecase "Cập nhật bài kiểm tra hệ thống" as UC_UpdateSysTest
+        usecase "Xóa bài kiểm tra hệ thống" as UC_DeleteSysTest
     }
 
     ' Phân hệ Quản lý Phản hồi & Góp ý
     package "Quản lý Phản hồi & Hỗ trợ" {
-        usecase "Quản lý phản hồi ý kiến" as UC_ManageFeedbacks
+        usecase "Quản lý phản hồi người dùng" as UC_ManageFeedbacks
         usecase "Xem danh sách phản hồi" as UC_ViewFeedbacks
-        usecase "Trả lời phản hồi của học sinh" as UC_ReplyFeedback
+        usecase "Trả lời phản hồi" as UC_ReplyFeedback
         usecase "Cập nhật trạng thái xử lý" as UC_UpdateFeedbackStatus
     }
 
-    ' Phân hệ Giám sát & Báo cáo Thống kê
+    ' Phân hệ Giám sát & Thống kê
     package "Giám sát & Thống kê" {
-        usecase "Xem thống kê số liệu hệ thống" as UC_ViewStats
+        usecase "Xem thống kê tổng quan hệ thống" as UC_ViewStats
         usecase "Xem danh mục môn học" as UC_ManageSubjects
-    }
-
-    ' Xác thực bảo mật
-    package "Xác thực & Bảo mật" {
-        usecase "Đăng nhập (JWT kép & HttpOnly Cookie)" as UC_Login
-        usecase "Đăng xuất" as UC_Logout
     }
 
     ' Quan hệ Quản lý Người dùng
     UC_ManageUsers ..> UC_ViewUsers : <<include>>
-    UC_ManageUsers ..> UC_ViewTeachers : <<include>>
-    UC_ManageUsers ..> UC_ViewStudents : <<include>>
     UC_ManageUsers <.. UC_ViewUserDetail : <<extend>>
     UC_ManageUsers <.. UC_UpdateUser : <<extend>>
     UC_ManageUsers <.. UC_DeleteUser : <<extend>>
@@ -60,8 +66,15 @@ rectangle "Hệ thống E-Learning SmartEdu" {
     ' Quan hệ Câu hỏi
     UC_ManageSysQuestions ..> UC_FilterQuestions : <<include>>
     UC_ManageSysQuestions <.. UC_CreateSysQuestion : <<extend>>
+    UC_ManageSysQuestions <.. UC_ImportPdfQuestion : <<extend>>
+    UC_CreateSysQuestion <.. UC_UploadQMedia : <<extend>>
     UC_ManageSysQuestions <.. UC_UpdateSysQuestion : <<extend>>
     UC_ManageSysQuestions <.. UC_DeleteSysQuestion : <<extend>>
+
+    ' Quan hệ Bài kiểm tra hệ thống
+    UC_ManageSysTests <.. UC_CreateSysTest : <<extend>>
+    UC_ManageSysTests <.. UC_UpdateSysTest : <<extend>>
+    UC_ManageSysTests <.. UC_DeleteSysTest : <<extend>>
 
     ' Quan hệ Phản hồi
     UC_ManageFeedbacks ..> UC_ViewFeedbacks : <<include>>
@@ -74,6 +87,7 @@ Admin --> UC_Login
 Admin --> UC_Logout
 Admin --> UC_ManageUsers
 Admin --> UC_ManageSysQuestions
+Admin --> UC_ManageSysTests
 Admin --> UC_ManageFeedbacks
 Admin --> UC_ViewStats
 Admin --> UC_ManageSubjects

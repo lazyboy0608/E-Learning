@@ -1,0 +1,64 @@
+@startuml student_take_test_sequence
+title Sơ đồ Tuần tự - Học sinh Làm bài Kiểm tra và Giám sát Chuyển tab (SmartEdu)
+
+actor "Học sinh" as Student
+boundary "TestSessionScreen" as Screen
+control "TestController" as Ctrl
+control "TestService" as Svc
+control "TestRepository" as Repo
+entity "Test" as TestModel
+entity "TestAttempt" as AttemptModel
+entity "TestAnswer" as AnswerModel
+database "Database" as DB
+
+== Bước 1: Khởi tạo Lượt thi ==
+Student -> Screen: Chọn bài kiểm tra và nhấn "Bắt đầu làm bài"
+Screen -> Ctrl: Gửi yêu cầu bắt đầu lượt thi
+Ctrl -> Svc: startTest(mã bài thi, học sinh)
+Svc -> Repo: Lấy thông tin bài kiểm tra và số lượt đã thi
+Repo -> TestModel: Truy vấn thông tin bài kiểm tra
+TestModel -> DB: Đọc dữ liệu bài kiểm tra
+TestModel --> Repo: Trả về đối tượng Test
+Repo --> Svc: Trả về thông tin bài kiểm tra
+
+alt Không đủ điều kiện dự thi (hết hạn, đóng hoặc hết lượt)
+    Svc --> Ctrl: Trả về lý do từ chối
+    Ctrl --> Screen: Phản hồi không thể bắt đầu thi
+    Screen -> Screen: Hiển thị thông báo trên TestSessionScreen
+else Đủ điều kiện dự thi
+    Svc -> Svc: Xáo trộn thứ tự câu hỏi và đáp án (nếu có cấu hình)
+    Svc -> AttemptModel: Tạo lượt làm bài mới (trạng thái đang làm)
+    AttemptModel -> DB: Lưu bản ghi lượt làm bài mới
+    AttemptModel --> Svc: Trả về đối tượng TestAttempt
+    Svc --> Ctrl: Trả về thông tin lượt thi và danh sách câu hỏi
+    Ctrl --> Screen: Phản hồi dữ liệu đề thi
+    Screen -> Screen: Hiển thị câu hỏi và bộ đếm thời gian trên TestSessionScreen
+end
+
+== Bước 2: Lưu tạm Đáp án trong khi làm bài ==
+Student -> Screen: Chọn hoặc nhập đáp án cho câu hỏi
+Screen -> Ctrl: Gửi yêu cầu lưu tạm đáp án
+Ctrl -> Svc: saveAnswer(lượt thi, câu hỏi, đáp án)
+Svc -> AttemptModel: Kiểm tra quyền sở hữu và trạng thái đang làm
+AttemptModel -> DB: Đọc thông tin lượt thi
+AttemptModel --> Svc: Xác nhận lượt thi hợp lệ
+Svc -> AnswerModel: Lưu hoặc cập nhật đáp án tạm thời
+AnswerModel -> DB: Cập nhật bản ghi câu trả lời
+AnswerModel --> Svc: Xác nhận đã lưu
+Svc --> Ctrl: Trả về kết quả lưu tạm
+Ctrl --> Screen: Phản hồi lưu tạm thành công
+Screen -> Screen: Đánh dấu câu hỏi đã trả lời trên TestSessionScreen
+
+== Bước 3: Ghi nhận Hành vi Chuyển cửa sổ / Tab khi thi ==
+Student -> Screen: Rời khỏi màn hình làm bài (chuyển tab / thu nhỏ cửa sổ)
+Screen -> Screen: Hiển thị cảnh báo rời màn hình trên TestSessionScreen
+Screen -> Ctrl: Gửi yêu cầu ghi nhận chuyển tab
+Ctrl -> Svc: reportTabSwitch(mã lượt thi, học sinh)
+Svc -> AttemptModel: Kiểm tra lượt thi và tăng số lần chuyển tab
+AttemptModel -> DB: Cập nhật số lần chuyển tab của lượt thi
+AttemptModel --> Svc: Trả về số lần chuyển tab mới
+Svc --> Ctrl: Trả về tổng số lần chuyển tab
+Ctrl --> Screen: Phản hồi số lần chuyển tab hiện tại
+Screen -> Screen: Cập nhật cảnh báo số lần vi phạm trên TestSessionScreen
+
+@enduml

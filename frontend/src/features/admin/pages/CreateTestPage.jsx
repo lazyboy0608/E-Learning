@@ -468,7 +468,7 @@ export function AdminCreateTestPage() {
         onClose={() => setAiModalOpen(false)}
         subjects={subjects}
         defaultSubjectId={formData.subject_id}
-        scopeLabel="Ngân hàng câu hỏi hệ thống (scope = system)"
+        scopeLabel="Ngân hàng câu hỏi dùng chung hệ thống"
         onImported={(result, usedSubjectId) => {
           const created = result?.questions || [];
           const createdIds = result?.question_ids || [];

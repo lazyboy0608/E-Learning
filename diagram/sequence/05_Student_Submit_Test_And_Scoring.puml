@@ -1,0 +1,56 @@
+@startuml student_submit_test_and_scoring_sequence
+title Sơ đồ Tuần tự - Nộp bài và Chấm điểm Tự động (SmartEdu)
+
+actor "Học sinh" as Student
+boundary "TestSessionScreen" as SessionScreen
+boundary "TestResultScreen" as ResultScreen
+control "TestController" as Ctrl
+control "TestService" as Svc
+control "TestRepository" as Repo
+entity "TestAttempt" as AttemptModel
+entity "TestAnswer" as AnswerModel
+database "Database" as DB
+
+Student -> SessionScreen: Nhấn "Nộp bài kiểm tra" và xác nhận
+SessionScreen -> Ctrl: Gửi yêu cầu nộp bài kèm danh sách đáp án
+Ctrl -> Svc: submitTest(mã bài thi, lượt thi, đáp án)
+
+Svc -> AttemptModel: Kiểm tra trạng thái lượt thi
+AttemptModel -> DB: Đọc thông tin lượt thi
+AttemptModel --> Svc: Trả về đối tượng TestAttempt
+
+alt Lượt thi đã nộp trước đó hoặc không hợp lệ
+    Svc --> Ctrl: Trả về lỗi trạng thái lượt thi
+    Ctrl --> SessionScreen: Phản hồi không thể nộp bài
+    SessionScreen -> SessionScreen: Hiển thị thông báo lỗi trên TestSessionScreen
+else Lượt thi hợp lệ
+    Svc -> Repo: Lấy danh sách câu hỏi, điểm từng câu và đáp án chuẩn
+    Repo -> DB: Đọc dữ liệu đề thi và câu hỏi
+    Repo --> Svc: Trả về bộ câu hỏi và đáp án chuẩn
+
+    loop Với từng câu hỏi trong bài thi
+        Svc -> Svc: Chấm điểm câu trả lời theo loại câu hỏi
+        Svc -> AnswerModel: Lưu kết quả đúng/sai và điểm câu hỏi
+        AnswerModel -> DB: Lưu bản ghi câu trả lời đã chấm
+        AnswerModel --> Svc: Xác nhận đã lưu
+    end
+
+    Svc -> Svc: Tổng hợp tổng điểm và quy đổi thang điểm
+    Svc -> AttemptModel: Cập nhật điểm số, thời gian nộp và trạng thái hoàn thành
+    AttemptModel -> DB: Cập nhật bản ghi lượt thi
+    AttemptModel --> Svc: Trả về thông tin lượt thi đã hoàn tất
+    Svc --> Ctrl: Trả về kết quả nộp bài
+    Ctrl --> SessionScreen: Phản hồi nộp bài thành công
+    SessionScreen -> ResultScreen: Chuyển hướng sang màn hình kết quả
+
+    ResultScreen -> Ctrl: Gửi yêu cầu xem chi tiết bài làm
+    Ctrl -> Svc: reviewAttempt(mã lượt thi, học sinh)
+    Svc -> Repo: Lấy chi tiết bài làm, đáp án đúng và giải thích
+    Repo -> DB: Đọc dữ liệu chi tiết lượt thi
+    Repo --> Svc: Trả về dữ liệu xem lại bài làm
+    Svc --> Ctrl: Trả về chi tiết bài làm
+    Ctrl --> ResultScreen: Phản hồi bảng điểm và lời giải chi tiết
+    ResultScreen -> ResultScreen: Hiển thị điểm số, số lần chuyển tab và lời giải trên TestResultScreen
+end
+
+@enduml

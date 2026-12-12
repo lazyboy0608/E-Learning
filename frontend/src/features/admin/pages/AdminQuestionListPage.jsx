@@ -844,7 +844,7 @@ const AdminQuestionListPage = () => {
         isOpen={aiModalOpen}
         onClose={() => setAiModalOpen(false)}
         subjects={subjects}
-        scopeLabel="Ngân hàng câu hỏi hệ thống (scope = system)"
+        scopeLabel="Ngân hàng câu hỏi dùng chung hệ thống"
         onImported={(result) => {
           const created = result?.questions || [];
           if (created.length > 0) {

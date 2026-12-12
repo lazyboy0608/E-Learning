@@ -1,0 +1,35 @@
+@startuml
+title Biểu đồ hoạt động - Quản lý lớp học và Tài liệu học tập
+
+|Giáo viên|
+start
+:Tạo lớp học mới (Tên lớp, Mô tả);
+|Hệ thống|
+:Tự động sinh mã lớp duy nhất;
+:Lưu thông tin lớp học;
+
+|Giáo viên|
+fork
+  :Đăng thông báo cho lớp học;
+fork again
+  :Tải lên tài liệu học tập (PDF);
+  |Hệ thống|
+  :Lưu trữ tệp tài liệu và thông tin mô tả;
+  :Tự động tạo bảng tin và gửi thông báo\ntới các học sinh trong lớp;
+end fork
+
+|Học sinh|
+:Nhập mã lớp để tham gia;
+|Hệ thống|
+:Kiểm tra mã lớp tồn tại;
+if (Mã lớp hợp lệ và chưa tham gia?) then (Không)
+  :Hiển thị thông báo lỗi tương ứng;
+  stop
+else (Có)
+  :Ghi nhận học sinh vào danh sách lớp;
+  :Tạo thông báo chào mừng và báo cho giáo viên;
+endif
+|Học sinh|
+:Xem bảng tin và tải/xem tài liệu lớp học;
+stop
+@enduml

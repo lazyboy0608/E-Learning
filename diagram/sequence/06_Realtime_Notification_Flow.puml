@@ -1,0 +1,47 @@
+@startuml realtime_notification_flow_sequence
+title Sơ đồ Tuần tự - Thông báo Thời gian thực (SmartEdu)
+
+actor "Giáo viên / Quản trị viên" as Sender
+actor "Học sinh" as Student
+boundary "ClassDetailScreen" as TeacherScreen
+boundary "NotificationScreen" as StudentScreen
+control "ClassController" as ClassCtrl
+control "NotificationController" as NotifCtrl
+control "ClassService" as ClassSvc
+control "NotificationService" as NotifSvc
+entity "Notification" as NotifModel
+database "Database" as DB
+
+== Giai đoạn 1: Phát sinh Sự kiện và Gửi Thông báo Thời gian thực ==
+Sender -> TeacherScreen: Thực hiện giao bài kiểm tra / đăng tài liệu mới
+TeacherScreen -> ClassCtrl: Gửi yêu cầu giao bài / đăng tài liệu
+ClassCtrl -> ClassSvc: Xử lý lưu thông tin bài kiểm tra / tài liệu
+ClassSvc -> NotifSvc: Kích hoạt tạo thông báo cho học sinh trong lớp
+NotifSvc -> NotifModel: Tạo bản ghi thông báo chưa đọc
+NotifModel -> DB: Lưu thông báo mới
+NotifModel --> NotifSvc: Trả về đối tượng Notification
+NotifSvc --> StudentScreen: Đẩy thông báo mới tức thì tới giao diện
+StudentScreen -> StudentScreen: Tăng số lượng chưa đọc và hiển thị thông báo nổi trên NotificationScreen
+
+== Giai đoạn 2: Học sinh Xem danh sách và Đánh dấu Đã đọc ==
+Student -> StudentScreen: Nhấn vào biểu tượng Chuông thông báo
+StudentScreen -> NotifCtrl: Gửi yêu cầu lấy danh sách thông báo
+NotifCtrl -> NotifSvc: Lấy danh sách thông báo của học sinh
+NotifSvc -> NotifModel: Truy vấn các thông báo gần nhất
+NotifModel -> DB: Đọc danh sách thông báo
+NotifModel --> NotifSvc: Trả về danh sách thông báo
+NotifSvc --> NotifCtrl: Trả về dữ liệu thông báo
+NotifCtrl --> StudentScreen: Phản hồi danh sách thông báo
+StudentScreen -> StudentScreen: Hiển thị danh sách thông báo trên NotificationScreen
+
+Student -> StudentScreen: Nhấn chọn một thông báo để đọc
+StudentScreen -> NotifCtrl: Gửi yêu cầu đánh dấu đã đọc
+NotifCtrl -> NotifSvc: Cập nhật trạng thái thông báo
+NotifSvc -> NotifModel: Đánh dấu thời điểm đã đọc
+NotifModel -> DB: Cập nhật trạng thái thông báo
+NotifModel --> NotifSvc: Xác nhận đã cập nhật
+NotifSvc --> NotifCtrl: Trả về kết quả thành công
+NotifCtrl --> StudentScreen: Phản hồi đã đánh dấu đọc
+StudentScreen -> StudentScreen: Giảm số thông báo chưa đọc trên NotificationScreen
+
+@enduml

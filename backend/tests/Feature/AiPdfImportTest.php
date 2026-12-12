@@ -31,6 +31,7 @@ class AiPdfImportTest extends TestCase
                 'detected_subject' => 'Toán',
                 'warnings' => [],
                 'ocr_markdown' => '# Câu 1\nTính $\\frac{1}{2} + \\frac{1}{2}$:',
+                'used_model' => 'gemini-3.5-flash',
                 'questions' => [
                     [
                         'type' => 'mcq',
@@ -54,6 +55,7 @@ class AiPdfImportTest extends TestCase
 
         $parseRes->assertStatus(200);
         $this->assertSame('# Câu 1\nTính $\\frac{1}{2} + \\frac{1}{2}$:', $parseRes->json('data.ocr_markdown'));
+        $this->assertSame('gemini-3.5-flash', $parseRes->json('data.used_model'));
         $questions = $parseRes->json('data.questions');
         $this->assertCount(1, $questions);
         $this->assertSame('mcq', $questions[0]['type']);

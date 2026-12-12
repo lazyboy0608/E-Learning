@@ -1,0 +1,61 @@
+@startuml authentication_sequence
+title Sơ đồ Tuần tự - Đăng nhập và Làm mới Phiên làm việc (SmartEdu)
+
+actor "Người dùng" as User
+boundary "LoginScreen" as Screen
+control "AuthController" as Ctrl
+control "AuthService" as Svc
+control "UserRepository" as UserRepo
+entity "User" as UserModel
+entity "RefreshToken" as TokenModel
+database "Database" as DB
+
+== Giai đoạn 1: Đăng nhập & Khởi tạo Phiên làm việc ==
+User -> Screen: Nhập email, mật khẩu, chọn vai trò và nhấn Đăng nhập
+Screen -> Ctrl: Gửi yêu cầu đăng nhập
+Ctrl -> Svc: Xác thực thông tin đăng nhập
+Svc -> UserRepo: Tìm người dùng theo email
+UserRepo -> UserModel: Truy vấn thông tin tài khoản
+UserModel -> DB: Đọc dữ liệu tài khoản
+UserModel --> UserRepo: Trả về đối tượng User
+UserRepo --> Svc: Trả về thông tin người dùng
+
+alt Tài khoản không tồn tại, sai mật khẩu hoặc sai vai trò
+    Svc --> Ctrl: Trả về kết quả xác thực thất bại
+    Ctrl --> Screen: Phản hồi thông báo lỗi đăng nhập
+    Screen -> Screen: Hiển thị thông báo lỗi trên LoginScreen
+else Thông tin hợp lệ
+    Svc -> Svc: Khởi tạo mã phiên ngắn hạn và mã làm mới dài hạn
+    Svc -> TokenModel: Tạo bản ghi mã làm mới phiên
+    TokenModel -> DB: Lưu thông tin phiên làm việc
+    TokenModel --> Svc: Xác nhận đã lưu
+    Svc --> Ctrl: Trả về thông tin người dùng và phiên làm việc
+    Ctrl --> Screen: Phản hồi đăng nhập thành công
+    Screen -> Screen: Lưu trạng thái phiên và chuyển sang DashboardScreen
+end
+
+== Giai đoạn 2: Làm mới Phiên làm việc khi Phiên ngắn hạn hết hạn ==
+User -> Screen: Thực hiện thao tác nghiệp vụ
+Screen -> Ctrl: Gửi yêu cầu kèm thông tin phiên
+Ctrl -> Svc: Kiểm tra và làm mới phiên bằng mã làm mới
+Svc -> TokenModel: Kiểm tra mã làm mới hiện tại
+TokenModel -> DB: Truy vấn thông tin mã làm mới
+TokenModel --> Svc: Trả về trạng thái mã làm mới
+
+alt Mã làm mới hợp lệ
+    Svc -> TokenModel: Vô hiệu hóa mã cũ và tạo mã làm mới mới
+    TokenModel -> DB: Cập nhật mã cũ và lưu mã mới
+    TokenModel --> Svc: Xác nhận cập nhật
+    Svc --> Ctrl: Trả về phiên làm việc mới
+    Ctrl --> Screen: Phản hồi cấp lại phiên thành công
+    Screen -> Screen: Tiếp tục hiển thị kết quả thao tác trên màn hình
+else Mã không hợp lệ hoặc bị tái sử dụng
+    Svc -> TokenModel: Thu hồi toàn bộ mã làm mới của tài khoản
+    TokenModel -> DB: Cập nhật trạng thái thu hồi phiên
+    TokenModel --> Svc: Xác nhận thu hồi
+    Svc --> Ctrl: Trả về lỗi phiên không hợp lệ
+    Ctrl --> Screen: Yêu cầu đăng xuất
+    Screen -> Screen: Xóa phiên và hiển thị lại LoginScreen
+end
+
+@enduml

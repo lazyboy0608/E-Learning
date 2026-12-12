@@ -1,0 +1,47 @@
+@startuml teacher_create_question_sequence
+title Sơ đồ Tuần tự - Tạo Câu hỏi Mới (SmartEdu)
+
+actor "Giáo viên / Quản trị viên" as User
+boundary "CreateQuestionScreen" as Screen
+control "QuestionController" as Ctrl
+control "QuestionService" as Svc
+control "QuestionRepository" as Repo
+entity "Question" as QuestionModel
+entity "ActivityLog" as LogModel
+database "Database" as DB
+
+opt Có đính kèm tệp đa phương tiện (Hình ảnh / Âm thanh / Video)
+    User -> Screen: Chọn tệp đa phương tiện tải lên
+    Screen -> Ctrl: Gửi yêu cầu tải lên tệp đa phương tiện
+    Ctrl -> Svc: Xử lý lưu trữ tệp đa phương tiện
+    Svc --> Ctrl: Trả về đường dẫn tệp đã lưu
+    Ctrl --> Screen: Phản hồi đường dẫn tệp
+    Screen -> Screen: Gắn đường dẫn tệp vào biểu mẫu câu hỏi
+end
+
+User -> Screen: Nhập môn học, loại câu hỏi, nội dung, đáp án và nhấn Lưu
+Screen -> Ctrl: Gửi yêu cầu tạo câu hỏi mới
+Ctrl -> Ctrl: Kiểm tra tính hợp lệ của dữ liệu đầu vào
+
+alt Dữ liệu không hợp lệ
+    Ctrl --> Screen: Phản hồi danh sách lỗi nhập liệu
+    Screen -> Screen: Hiển thị cảnh báo lỗi trên CreateQuestionScreen
+else Dữ liệu hợp lệ
+    Ctrl -> Svc: createQuestion(dữ liệu, người tạo)
+    Svc -> Svc: Xác định phạm vi (Hệ thống hoặc Lớp học) và chuẩn hóa cấu trúc câu hỏi
+    Svc -> Repo: create(dữ liệu đã chuẩn hóa)
+    Repo -> QuestionModel: Tạo thực thể Question mới
+    QuestionModel -> DB: Lưu bản ghi câu hỏi mới
+    QuestionModel --> Repo: Trả về đối tượng Question
+    Repo --> Svc: Trả về Question vừa tạo
+
+    Svc -> LogModel: Ghi nhận nhật ký tạo câu hỏi
+    LogModel -> DB: Lưu bản ghi nhật ký hoạt động
+    LogModel --> Svc: Xác nhận đã ghi nhật ký
+
+    Svc --> Ctrl: Trả về thông tin câu hỏi mới
+    Ctrl --> Screen: Phản hồi tạo câu hỏi thành công
+    Screen -> Screen: Hiển thị thông báo thành công và chuyển về QuestionListScreen
+end
+
+@enduml

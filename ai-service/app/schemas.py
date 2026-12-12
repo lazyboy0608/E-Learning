@@ -92,3 +92,7 @@ class PdfExtractionResponse(BaseModel):
         default=None,
         description="Bản Markdown OCR trung gian (nếu bật chế độ OCR -> Markdown 2 bước).",
     )
+    used_model: Optional[str] = Field(
+        default=None,
+        description="Tên model AI hoặc bộ phân tích đã xử lý thành công.",
+    )

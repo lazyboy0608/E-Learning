@@ -1,0 +1,199 @@
+@startuml
+title Biểu đồ lớp tổng quát - Hệ thống E-Learning SmartEdu
+
+skinparam classAttributeIconSize 0
+hide circle
+
+class NguoiDung {
+  - id: int
+  - hoTen: String
+  - email: String
+  - matKhau: String
+  - soDienThoai: String
+  - vaiTro: VaiTro {QuanTriVien, GiaoVien, HocSinh}
+  + dangNhap()
+  + dangKy()
+  + capNhatHoSo()
+}
+
+class MonHoc {
+  - id: int
+  - tenMonHoc: String
+  - moTa: String
+}
+
+class LopHoc {
+  - id: int
+  - tenLop: String
+  - maLop: String
+  - moTa: String
+  + taoLop()
+  + themThanhVien()
+  + xoaThanhVien()
+}
+
+class ThanhVienLop {
+  - id: int
+  - vaiTroTrongLop: String
+  - ngayThamGia: DateTime
+}
+
+class TaiLieuLop {
+  - id: int
+  - tieuDe: String
+  - moTa: String
+  - loaiTep: String
+  - dungLuong: int
+  - duongDan: String
+  + taiLen()
+  + xemTaiLieu()
+}
+
+class ThongBaoLop {
+  - id: int
+  - tieuDe: String
+  - noiDung: String
+  - ngayTao: DateTime
+}
+
+class CauHoi {
+  - id: int
+  - loaiCauHoi: LoaiCauHoi {TracNghiem, DienKhuyet, NoiCap, DienBang}
+  - phamVi: PhamVi {HeThong, LopHoc}
+  - noiDung: String
+  - duLieuDapAn: String
+  - giaiThich: String
+  - tepHinhAnh: String
+  - tepAmThanh: String
+  - tepVideo: String
+  + kiemTraDapAn()
+}
+
+class BaiLuyenTap {
+  - id: int
+  - tieuDe: String
+  - moTa: String
+  - trangThaiHoatDong: bool
+  + batDauLuyenTap()
+}
+
+class TienDoLuyenTap {
+  - id: int
+  - soLanLam: int
+  - soLanDung: int
+  - lanCuoiLam: DateTime
+}
+
+class BaiKiemTra {
+  - id: int
+  - tieuDe: String
+  - maTruyCap: String
+  - loaiTruyCap: String
+  - phamVi: PhamVi {HeThong, LopHoc}
+  - thoiLuongPhut: int
+  - soLanLamToiDa: int
+  - hanNop: DateTime
+  - xaoTronCauHoi: bool
+  - xaoTronDapAn: bool
+  - trangThaiHoatDong: bool
+  + batDauThi()
+  + thongKeDiem()
+}
+
+class LuotLamBai {
+  - id: int
+  - lanThu: int
+  - thoiGianBatDau: DateTime
+  - thoiGianNop: DateTime
+  - thoiGianHetHan: DateTime
+  - trangThai: String
+  - diemSo: float
+  - diemDatDuoc: float
+  - tongDiem: float
+  - soLanChuyenTab: int
+  + luuTamDapAn()
+  + nopBai()
+  + ghiNhanChuyenTab()
+}
+
+class CauTraLoi {
+  - id: int
+  - dapAnHocSinh: String
+  - dungHaySai: bool
+  - diemDatDuoc: float
+}
+
+class ThongBao {
+  - id: int
+  - tieuDe: String
+  - noiDung: String
+  - daDoc: bool
+  - ngayTao: DateTime
+  + danhDauDaDoc()
+}
+
+class PhanHoi {
+  - id: int
+  - loaiPhanHoi: String
+  - tieuDe: String
+  - noiDung: String
+  - trangThai: String
+  - noiDungTraLoi: String
+  + guiPhanHoi()
+  + traLoiPhanHoi()
+}
+
+class NhatKyHoatDong {
+  - id: int
+  - hanhDong: String
+  - moTa: String
+  - thoiGian: DateTime
+}
+
+' ==================== MỐI QUAN HỆ ====================
+
+' Người dùng & Lớp học
+NguoiDung "1" -- "0..*" LopHoc : tạo / sở hữu >
+NguoiDung "1" -- "0..*" ThanhVienLop : tham gia >
+LopHoc "1" *-- "0..*" ThanhVienLop : có >
+
+' Lớp học & Tài liệu, Thông báo lớp
+LopHoc "1" *-- "0..*" TaiLieuLop : chứa >
+LopHoc "1" *-- "0..*" ThongBaoLop : có >
+NguoiDung "1" -- "0..*" TaiLieuLop : đăng tải >
+NguoiDung "1" -- "0..*" ThongBaoLop : đăng >
+
+' Môn học & Câu hỏi, Luyện tập, Kiểm tra
+MonHoc "1" -- "0..*" CauHoi : phân loại >
+MonHoc "1" -- "0..*" BaiLuyenTap : thuộc >
+MonHoc "1" -- "0..*" BaiKiemTra : thuộc >
+
+' Người dùng tạo Câu hỏi, Luyện tập, Kiểm tra
+NguoiDung "1" -- "0..*" CauHoi : biên soạn >
+NguoiDung "1" -- "0..*" BaiLuyenTap : tạo >
+NguoiDung "1" -- "0..*" BaiKiemTra : tạo >
+
+' Gắn kết Lớp học với Luyện tập & Kiểm tra
+LopHoc "0..*" -- "0..*" BaiLuyenTap : được giao >
+LopHoc "0..*" -- "0..*" BaiKiemTra : được giao >
+
+' Câu hỏi trong Luyện tập & Kiểm tra
+BaiLuyenTap "0..*" -- "1..*" CauHoi : gồm >
+BaiKiemTra "0..*" -- "1..*" CauHoi : gồm >
+
+' Tiến độ luyện tập
+NguoiDung "1" -- "0..*" TienDoLuyenTap : tích lũy >
+CauHoi "1" -- "0..*" TienDoLuyenTap : được luyện >
+
+' Lượt làm bài & Câu trả lời
+NguoiDung "1" -- "0..*" LuotLamBai : thực hiện >
+BaiKiemTra "1" -- "0..*" LuotLamBai : có >
+LuotLamBai "1" *-- "0..*" CauTraLoi : chứa >
+CauHoi "1" -- "0..*" CauTraLoi : được trả lời >
+
+' Thông báo, Phản hồi & Nhật ký
+NguoiDung "1" -- "0..*" ThongBao : nhận >
+NguoiDung "1" -- "0..*" PhanHoi : gửi >
+NguoiDung "1" -- "0..*" NhatKyHoatDong : phát sinh >
+
+@enduml

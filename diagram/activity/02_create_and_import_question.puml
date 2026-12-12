@@ -1,0 +1,41 @@
+@startuml
+title Biểu đồ hoạt động - Quản lý và Nhập câu hỏi vào ngân hàng
+
+|Giáo viên / Quản trị viên|
+start
+:Truy cập trang Quản lý câu hỏi;
+if (Chọn phương thức tạo?) then (Tạo thủ công)
+  :Chọn môn học và loại câu hỏi\n(Trắc nghiệm / Điền khuyết / Nối cặp / Điền bảng);
+  :Nhập nội dung câu hỏi, đáp án và giải thích;
+  if (Có đính kèm hình ảnh / âm thanh / video?) then (Có)
+    :Chọn tệp đa phương tiện tải lên;
+    |Hệ thống|
+    :Kiểm tra định dạng và lưu trữ tệp;
+  endif
+  |Giáo viên / Quản trị viên|
+  :Nhấn "Lưu câu hỏi";
+  |Hệ thống|
+  :Kiểm tra dữ liệu và xác định phạm vi\n(Hệ thống hoặc Lớp học);
+  :Lưu câu hỏi vào ngân hàng;
+else (Nhập tự động từ PDF)
+  |Giáo viên / Quản trị viên|
+  :Chọn môn học và tải lên tệp PDF đề thi;
+  :Chọn chế độ đọc tài liệu;
+  |Hệ thống|
+  :Kiểm tra định dạng và dung lượng tệp PDF;
+  if (Tệp hợp lệ?) then (Không)
+    :Thông báo lỗi tệp không hợp lệ;
+    stop
+  else (Có)
+    :Phân tích nội dung PDF và trích xuất danh sách câu hỏi;
+    :Trả về danh sách câu hỏi nháp để xem trước;
+  endif
+  |Giáo viên / Quản trị viên|
+  :Xem trước, chỉnh sửa hoặc loại bỏ câu hỏi chưa đạt;
+  :Xác nhận lưu hàng loạt vào ngân hàng;
+  |Hệ thống|
+  :Kiểm tra và lưu toàn bộ câu hỏi đã chọn;
+endif
+:Thông báo tạo câu hỏi thành công;
+stop
+@enduml

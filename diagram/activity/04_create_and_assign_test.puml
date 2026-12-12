@@ -1,0 +1,26 @@
+@startuml
+title Biểu đồ hoạt động - Tạo và Giao bài kiểm tra
+
+|Giáo viên|
+start
+:Chọn chức năng Tạo bài kiểm tra;
+:Nhập tiêu đề, môn học, thời gian làm bài,\nsố lần làm tối đa và hạn nộp;
+:Thiết lập tùy chọn xáo trộn câu hỏi / đáp án;
+:Chọn danh sách câu hỏi từ ngân hàng;
+:Nhấn "Tạo bài kiểm tra";
+
+|Hệ thống|
+:Kiểm tra dữ liệu hợp lệ;
+:Sinh mã truy cập bài thi (nếu cần);
+:Lưu thông tin bài kiểm tra và danh sách câu hỏi;
+
+|Giáo viên|
+:Chọn lớp học cần giao bài kiểm tra;
+:Xác nhận giao bài cho lớp;
+
+|Hệ thống|
+:Liên kết bài kiểm tra với lớp học;
+:Tự động đăng lên bảng tin lớp học;
+:Gửi thông báo bài kiểm tra mới cho học sinh;
+stop
+@enduml

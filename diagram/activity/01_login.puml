@@ -1,0 +1,35 @@
+@startuml
+title Biểu đồ hoạt động - Đăng nhập hệ thống
+
+|Người dùng|
+start
+:Truy cập trang đăng nhập;
+:Chọn vai trò (Quản trị viên / Giáo viên / Học sinh);
+:Nhập email và mật khẩu;
+:Nhấn "Đăng nhập";
+
+|Hệ thống|
+:Kiểm tra tính hợp lệ của dữ liệu nhập;
+if (Dữ liệu hợp lệ?) then (Không)
+  :Hiển thị thông báo lỗi nhập liệu;
+  stop
+else (Có)
+  :Tìm kiếm tài khoản theo email;
+  if (Tài khoản tồn tại và đúng mật khẩu?) then (Không)
+    :Thông báo sai thông tin đăng nhập;
+    stop
+  else (Có)
+    if (Vai trò khớp với tài khoản?) then (Không)
+      :Thông báo sai vai trò truy cập;
+      stop
+    else (Có)
+      :Khởi tạo phiên làm việc cho người dùng;
+      :Điều hướng đến trang tổng quan theo vai trò;
+    endif
+  endif
+endif
+
+|Người dùng|
+:Sử dụng các chức năng của hệ thống;
+stop
+@enduml

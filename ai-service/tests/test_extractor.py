@@ -16,7 +16,7 @@ def test_health_endpoint():
     assert res.status_code == 200
     body = res.json()
     assert body["status"] == "ok"
-    assert body["model"] == "gemini-3.5-flash-lite"
+    assert body["model"] == "gemini-3.5-flash"
 
 
 def test_parse_pdf_requires_internal_token():
@@ -137,4 +137,119 @@ def test_post_process_attaches_shared_reading_passage():
     assert "[Đoạn văn tham khảo]" in processed.questions[0].content
     assert "Vietnam Art Exhibition 2025..." in processed.questions[0].content
     assert "Question 1. (1) ____" in processed.questions[0].content
+
+
+def test_model_fallback_on_503(monkeypatch):
+    from app.services.gemini_extractor import extract_questions_from_pdf
+
+    calls = []
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            calls.append(model)
+            if model == "gemini-3.5-flash":
+                raise RuntimeError("503 UNAVAILABLE")
+
+            class FakeResp:
+                text = PdfExtractionResponse(
+                    questions=[
+                        ExtractedQuestion(
+                            type="mcq",
+                            content="Question 1: Choose correct option",
+                            options=["whom", "which"],
+                            correct_answers=["b"],
+                        )
+                    ]
+                ).model_dump_json()
+
+            return FakeResp()
+
+    class FakeClient:
+        def __init__(self, api_key):
+            self.models = FakeModels()
+
+    monkeypatch.setattr("app.services.gemini_extractor.genai.Client", FakeClient)
+    monkeypatch.setattr("app.services.gemini_extractor.time.sleep", lambda *_: None)
+
+    res = extract_questions_from_pdf(
+        pdf_bytes=b"%PDF-1.4 fake",
+        api_key="fake-key",
+        model_name="gemini-3.5-flash",
+        fallback_models=["gemini-3.8-flash"],
+    )
+    assert calls == ["gemini-3.5-flash", "gemini-3.8-flash"]
+    assert len(res.questions) == 1
+    assert res.used_model == "gemini-3.8-flash"
+
+
+def test_auto_retry_ocr_when_single_pass_empty(monkeypatch):
+    from app.services.gemini_extractor import extract_questions_from_pdf
+
+    call_count = {"n": 0}
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            call_count["n"] += 1
+
+            class FakeResp:
+                pass
+
+            resp = FakeResp()
+            if call_count["n"] == 1:
+                resp.text = PdfExtractionResponse(questions=[]).model_dump_json()
+            elif call_count["n"] == 2:
+                resp.text = "Question 1. A. whom B. which C. who D. whose"
+            else:
+                resp.text = PdfExtractionResponse(
+                    questions=[
+                        ExtractedQuestion(
+                            type="mcq",
+                            content="Question 1: Blank (1)",
+                            options=["whom", "which", "who", "whose"],
+                            correct_answers=["b"],
+                        )
+                    ]
+                ).model_dump_json()
+            return resp
+
+    class FakeClient:
+        def __init__(self, api_key):
+            self.models = FakeModels()
+
+    monkeypatch.setattr("app.services.gemini_extractor.genai.Client", FakeClient)
+    res = extract_questions_from_pdf(pdf_bytes=b"%PDF-1.4 fake", api_key="fake-key")
+    assert call_count["n"] == 3
+    assert len(res.questions) == 1
+
+
+def test_local_text_fallback_when_all_models_503(monkeypatch):
+    from app.services.gemini_extractor import extract_questions_from_pdf
+
+    sample_text = (
+        "Question 1. A. whom B. which C. who D. whose\n"
+        "Question 2. A. heading B. reading C. flying D. rating\n"
+    )
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            raise RuntimeError("503 UNAVAILABLE")
+
+    class FakeClient:
+        def __init__(self, api_key):
+            self.models = FakeModels()
+
+    monkeypatch.setattr("app.services.gemini_extractor.genai.Client", FakeClient)
+    monkeypatch.setattr("app.services.gemini_extractor.time.sleep", lambda *_: None)
+    monkeypatch.setattr("app.services.gemini_extractor.prepare_pdf_content", lambda _: (None, sample_text))
+
+    res = extract_questions_from_pdf(
+        pdf_bytes=b"%PDF-1.4 fake",
+        api_key="fake-key",
+        model_name="gemini-3.5-flash",
+        fallback_models=["gemini-3.8-flash"],
+    )
+    assert res.used_model == "local-text-fallback"
+    assert len(res.questions) == 2
+    assert res.questions[0].options == ["whom", "which", "who", "whose"]
+    assert len(res.warnings) > 0
 

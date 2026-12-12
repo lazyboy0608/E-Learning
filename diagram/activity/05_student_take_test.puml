@@ -1,0 +1,37 @@
+@startuml
+title Biểu đồ hoạt động - Làm bài kiểm tra trực tuyến
+
+|Học sinh|
+start
+:Chọn bài kiểm tra trong lớp hoặc nhập mã đề;
+
+|Hệ thống|
+:Kiểm tra trạng thái bài thi, hạn nộp\nvà số lượt làm bài còn lại;
+if (Đủ điều kiện dự thi?) then (Không)
+  :Hiển thị lý do không thể làm bài;
+  stop
+else (Có)
+  :Tạo lượt làm bài mới và tính thời gian hết hạn;
+  :Xáo trộn thứ tự câu hỏi và đáp án (nếu có cấu hình);
+  :Hiển thị giao diện làm bài và đồng hồ đếm ngược;
+endif
+
+|Học sinh|
+repeat
+  :Chọn / nhập đáp án cho câu hỏi;
+  |Hệ thống|
+  :Lưu tạm đáp án hiện tại;
+  if (Phát hiện thí sinh rời cửa sổ/tab thi?) then (Có)
+    :Tăng bộ đếm số lần chuyển tab của lượt thi;
+  endif
+repeat while (Còn thời gian và chưa nhấn Nộp bài?) is (Đúng)
+
+|Học sinh|
+:Nhấn "Nộp bài" (hoặc hệ thống tự nộp khi hết giờ);
+
+|Hệ thống|
+:Chấm điểm tự động từng câu theo loại câu hỏi;
+:Tổng hợp điểm số và cập nhật trạng thái đã nộp;
+:Hiển thị kết quả và chi tiết bài làm;
+stop
+@enduml

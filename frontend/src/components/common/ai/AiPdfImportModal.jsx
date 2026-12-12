@@ -1,8 +1,9 @@
-import { useState, useRef } from 'react';
-import { FiUpload, FiX, FiCheck, FiEdit3, FiAlertTriangle, FiCpu, FiFileText } from 'react-icons/fi';
+import { useState, useRef, useEffect } from 'react';
+import { FiUpload, FiX, FiCheck, FiEdit3, FiAlertTriangle, FiCpu, FiFileText, FiTrash2 } from 'react-icons/fi';
 import aiImportApi from '../../../api/aiImportApi';
 import RichMathContent from '../math/RichMathContent';
 import { MathLivePreview } from '../math/MathToolbar';
+import './AiPdfImportModal.css';
 
 const TYPE_LABELS = {
   mcq: 'Trắc nghiệm',
@@ -10,6 +11,17 @@ const TYPE_LABELS = {
   matching: 'Nối cột',
   table_fill: 'Điền bảng',
 };
+
+function splitPassageAndStem(content = '') {
+  const marker = '[Câu hỏi]\n';
+  if (content.startsWith('[Đoạn văn tham khảo]\n') && content.includes(marker)) {
+    const idx = content.indexOf(marker);
+    const passage = content.slice('[Đoạn văn tham khảo]\n'.length, idx).trim();
+    const stem = content.slice(idx + marker.length).trim();
+    return { passage, stem };
+  }
+  return { passage: '', stem: content };
+}
 
 export function AiPdfImportModal({
   isOpen,
@@ -30,9 +42,12 @@ export function AiPdfImportModal({
   }
 
   const [selectedFile, setSelectedFile] = useState(null);
+  const [isDragOver, setIsDragOver] = useState(false);
   const [useOcrMarkdown, setUseOcrMarkdown] = useState(false);
   const [ocrMarkdown, setOcrMarkdown] = useState('');
+  const [usedModel, setUsedModel] = useState('');
   const [showOcrPreview, setShowOcrPreview] = useState(false);
+  const [expandedPassages, setExpandedPassages] = useState({});
   const [parsing, setParsing] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [error, setError] = useState('');
@@ -42,14 +57,15 @@ export function AiPdfImportModal({
   const [editingIndex, setEditingIndex] = useState(null);
   const fileInputRef = useRef(null);
 
-  if (!isOpen) return null;
-
   const resetAll = () => {
     setStep('upload');
     setSelectedFile(null);
+    setIsDragOver(false);
     setUseOcrMarkdown(false);
     setOcrMarkdown('');
+    setUsedModel('');
     setShowOcrPreview(false);
+    setExpandedPassages({});
     setParsing(false);
     setCommitting(false);
     setError('');
@@ -59,10 +75,34 @@ export function AiPdfImportModal({
     setEditingIndex(null);
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !parsing && !committing) {
+        resetAll();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, parsing, committing, onClose]);
+
+  if (!isOpen) return null;
+
   const handleClose = () => {
     if (parsing || committing) return;
     resetAll();
     onClose();
+  };
+
+  const acceptPdfFile = (file) => {
+    if (!file) return;
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      setError('Chỉ hỗ trợ tệp định dạng PDF.');
+      return;
+    }
+    setError('');
+    setSelectedFile(file);
   };
 
   const handleParse = async () => {
@@ -94,13 +134,15 @@ export function AiPdfImportModal({
       setWarnings(data.warnings || []);
       setDetectedSubject(data.detected_subject || '');
       setOcrMarkdown(data.ocr_markdown || '');
+      setUsedModel(data.used_model || '');
       setShowOcrPreview(false);
+      setExpandedPassages({});
       setStep('review');
     } catch (err) {
       const msg =
         err?.response?.data?.message ||
         err?.message ||
-        'Không thể phân tích PDF. Vui lòng kiểm tra AI Service đã khởi động chưa.';
+        'Không thể phân tích PDF. Vui lòng kiểm tra dịch vụ AI đã khởi động chưa.';
       setError(msg);
     } finally {
       setParsing(false);
@@ -165,63 +207,26 @@ export function AiPdfImportModal({
   const selectedCount = drafts.filter((q) => q._selected).length;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 9990,
-        backgroundColor: 'rgba(15, 23, 42, 0.6)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-      }}
-    >
+    <div className="ai-modal-backdrop" onClick={handleClose}>
       <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '14px',
-          width: '100%',
-          maxWidth: '900px',
-          maxHeight: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-        }}
+        className="ai-modal-shell"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ai-pdf-modal-title"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div
-          style={{
-            padding: '16px 20px',
-            borderBottom: '1px solid #e2e8f0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: '#f8fafc',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                backgroundColor: '#eff6ff',
-                color: '#2563eb',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
+        <div className="ai-modal-header">
+          <div className="ai-modal-header-main">
+            <div className="ai-modal-icon-badge" aria-hidden="true">
               <FiCpu size={18} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
-                Nhập câu hỏi từ PDF bằng AI (Gemini 3.5 Flash-Lite)
+              <h3 id="ai-pdf-modal-title" className="ai-modal-title">
+                Nhập câu hỏi từ tệp PDF bằng AI
               </h3>
-              <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
-                Trích xuất câu hỏi & công thức Toán/Lý/Hóa vào {scopeLabel}
+              <p className="ai-modal-subtitle">
+                Trích xuất câu hỏi, công thức Toán, Lý, Hóa vào {scopeLabel}
               </p>
             </div>
           </div>
@@ -229,33 +234,17 @@ export function AiPdfImportModal({
             type="button"
             onClick={handleClose}
             disabled={parsing || committing}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#64748b',
-              cursor: parsing || committing ? 'not-allowed' : 'pointer',
-              padding: '6px',
-            }}
+            aria-label="Đóng cửa sổ"
+            className="ai-modal-close-btn"
           >
             <FiX size={20} />
           </button>
         </div>
 
         {/* Body */}
-        <div style={{ padding: '20px', overflowY: 'auto', flex: 1 }}>
+        <div className="ai-modal-body">
           {error && (
-            <div
-              style={{
-                marginBottom: '14px',
-                padding: '10px 14px',
-                borderRadius: '8px',
-                backgroundColor: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#b91c1c',
-                fontSize: '13px',
-                fontWeight: 500,
-              }}
-            >
+            <div role="alert" className="ai-modal-alert-error">
               {error}
             </div>
           )}
@@ -263,20 +252,14 @@ export function AiPdfImportModal({
           {step === 'upload' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                <label htmlFor="ai-pdf-subject-select" className="ai-modal-field-label">
                   Môn học đích *
                 </label>
                 <select
+                  id="ai-pdf-subject-select"
                   value={subjectId}
                   onChange={(e) => setSubjectId(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '9px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '14px',
-                    backgroundColor: '#ffffff',
-                  }}
+                  className="ai-modal-select"
                 >
                   <option value="">-- Chọn môn học --</option>
                   {subjects.map((sub) => (
@@ -288,65 +271,88 @@ export function AiPdfImportModal({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
-                  Tệp PDF đề thi (tối đa 20MB) *
+                <label htmlFor="ai-pdf-file-trigger" className="ai-modal-field-label">
+                  Tệp PDF đề thi (tối đa 20 MB) *
                 </label>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept="application/pdf,.pdf"
                   style={{ display: 'none' }}
-                  onChange={(e) => {
-                    setError('');
-                    setSelectedFile(e.target.files?.[0] || null);
-                  }}
+                  onChange={(e) => acceptPdfFile(e.target.files?.[0])}
                 />
                 <div
+                  id="ai-pdf-file-trigger"
+                  role="button"
+                  tabIndex={0}
+                  aria-disabled={parsing}
+                  className={`ai-modal-dropzone${isDragOver ? ' is-drag-over' : ''}${parsing ? ' is-busy' : ''}`}
                   onClick={() => !parsing && fileInputRef.current?.click()}
-                  style={{
-                    border: '2px dashed #93c5fd',
-                    borderRadius: '12px',
-                    padding: '32px 20px',
-                    textAlign: 'center',
-                    backgroundColor: '#f8fafc',
-                    cursor: parsing ? 'wait' : 'pointer',
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !parsing) {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (!parsing) setIsDragOver(true);
+                  }}
+                  onDragLeave={() => setIsDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragOver(false);
+                    if (!parsing) {
+                      acceptPdfFile(e.dataTransfer?.files?.[0]);
+                    }
                   }}
                 >
-                  <FiUpload size={28} style={{ color: '#2563eb', margin: '0 auto 10px' }} />
+                  <FiUpload size={26} style={{ color: '#0066cc' }} aria-hidden="true" />
                   {selectedFile ? (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#0f172a', fontWeight: 600, fontSize: '14px' }}>
-                      <FiFileText size={16} color="#2563eb" />
+                    <div className="ai-modal-file-pill">
+                      <FiFileText size={16} color="#0066cc" aria-hidden="true" />
                       <span>{selectedFile.name}</span>
                       <span style={{ color: '#64748b', fontWeight: 400 }}>
                         ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
                       </span>
+                      {!parsing && (
+                        <button
+                          type="button"
+                          aria-label="Xóa tệp đã chọn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedFile(null);
+                            if (fileInputRef.current) fileInputRef.current.value = '';
+                          }}
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            color: '#dc2626',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            padding: '2px',
+                          }}
+                        >
+                          <FiTrash2 size={14} />
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <>
                       <div style={{ fontSize: '14px', fontWeight: 600, color: '#1e293b' }}>
-                        Nhấn để chọn tệp PDF đề thi từ máy tính
+                        Nhấn hoặc kéo thả tệp PDF đề thi vào đây
                       </div>
-                      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
-                        Hỗ trợ đề Toán, Lý, Hóa có công thức phức tạp, Tiếng Anh, Ngữ Văn, Sử, Địa...
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>
+                        Hỗ trợ đề Toán, Lý, Hóa có công thức và các môn Tiếng Anh, Ngữ Văn, Sử, Địa
                       </div>
                     </>
                   )}
                 </div>
               </div>
 
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '10px',
-                  padding: '10px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  cursor: 'pointer',
-                }}
-              >
+              <label htmlFor="ai-pdf-ocr-checkbox" className="ai-modal-option-box">
                 <input
+                  id="ai-pdf-ocr-checkbox"
                   type="checkbox"
                   checked={useOcrMarkdown}
                   onChange={(e) => setUseOcrMarkdown(e.target.checked)}
@@ -354,27 +360,17 @@ export function AiPdfImportModal({
                 />
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a' }}>
-                    Chế độ đọc kỹ PDF scan (OCR → Markdown → Câu hỏi)
+                    Chế độ đọc kỹ PDF scan (tách 2 bước OCR và trích xuất câu hỏi)
                   </div>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>
-                    Tách 2 bước (dùng cho đề scan mờ, nhiều cột hoặc có vết khoanh tay). Tốn 2 lượt gọi Gemini thay vì 1 lượt.
+                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                    Phù hợp khi tài liệu bị mờ, chia nhiều cột hoặc có vết khoanh tay. Sử dụng 2 lượt gọi AI thay vì 1 lượt.
                   </div>
                 </div>
               </label>
 
               {parsing && (
-                <div
-                  style={{
-                    padding: '12px 16px',
-                    borderRadius: '8px',
-                    backgroundColor: '#eff6ff',
-                    border: '1px solid #bfdbfe',
-                    color: '#1d4ed8',
-                    fontSize: '13px',
-                    fontWeight: 500,
-                  }}
-                >
-                  AI đang đọc tệp PDF và chuẩn hóa công thức KaTeX... Quá trình này thường mất 10–30 giây, vui lòng giữ nguyên cửa sổ.
+                <div className="ai-modal-alert-info">
+                  Đang phân tích nội dung PDF và chuẩn hóa công thức KaTeX. Vui lòng giữ nguyên cửa sổ.
                 </div>
               )}
             </div>
@@ -382,46 +378,43 @@ export function AiPdfImportModal({
 
           {step === 'review' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                  padding: '10px 14px',
-                  backgroundColor: '#f8fafc',
-                  borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
-                }}
-              >
-                <div style={{ fontSize: '13px', color: '#1e293b', fontWeight: 600 }}>
-                  Đã trích xuất {drafts.length} câu hỏi • Đang chọn lưu: {selectedCount} câu
-                  {detectedSubject ? ` • Môn gợi ý: ${detectedSubject}` : ''}
+              <div className="ai-modal-summary-bar">
+                <div className="ai-modal-meta-tags">
+                  <span className="ai-modal-meta-tag">
+                    Trích xuất: {drafts.length} câu
+                  </span>
+                  <span className="ai-modal-meta-tag">
+                    Đang chọn: {selectedCount} câu
+                  </span>
+                  {detectedSubject && (
+                    <span className="ai-modal-meta-tag">
+                      Môn gợi ý: {detectedSubject}
+                    </span>
+                  )}
+                  {usedModel && (
+                    <span className="ai-modal-meta-tag">
+                      Bộ xử lý: {usedModel}
+                    </span>
+                  )}
                 </div>
+
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                   {ocrMarkdown && (
                     <button
                       type="button"
                       onClick={() => setShowOcrPreview((prev) => !prev)}
-                      style={{
-                        padding: '5px 10px',
-                        borderRadius: '6px',
-                        border: '1px solid #bfdbfe',
-                        backgroundColor: '#eff6ff',
-                        color: '#1d4ed8',
-                        fontSize: '12px',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                      }}
+                      className="ai-modal-btn-secondary"
+                      style={{ padding: '5px 10px', fontSize: '12px' }}
                     >
                       {showOcrPreview ? 'Ẩn bản OCR Markdown' : 'Xem bản OCR Markdown'}
                     </button>
                   )}
                   <select
+                    aria-label="Chọn môn học lưu câu hỏi"
                     value={subjectId}
                     onChange={(e) => setSubjectId(e.target.value)}
-                    style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
+                    className="ai-modal-select"
+                    style={{ width: 'auto', padding: '5px 10px', fontSize: '12.5px' }}
                   >
                     <option value="">-- Chọn môn học --</option>
                     {subjects.map((sub) => (
@@ -433,15 +426,8 @@ export function AiPdfImportModal({
                   <button
                     type="button"
                     onClick={() => toggleSelectAll(selectedCount < drafts.length)}
-                    style={{
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
-                      backgroundColor: '#ffffff',
-                      fontSize: '12px',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                    }}
+                    className="ai-modal-btn-secondary"
+                    style={{ padding: '5px 10px', fontSize: '12px' }}
                   >
                     {selectedCount < drafts.length ? 'Chọn tất cả' : 'Bỏ chọn tất cả'}
                   </button>
@@ -468,32 +454,21 @@ export function AiPdfImportModal({
               )}
 
               {warnings.length > 0 && (
-                <div
-                  style={{
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    backgroundColor: '#fffbeb',
-                    border: '1px solid #fde68a',
-                    color: '#92400e',
-                    fontSize: '12.5px',
-                  }}
-                >
-                  <strong>Lưu ý từ AI:</strong> {warnings.join(' • ')}
+                <div className="ai-modal-alert-warning">
+                  <strong>Lưu ý:</strong> {warnings.join(' | ')}
                 </div>
               )}
 
               {drafts.map((q, index) => {
                 const isEditing = editingIndex === index;
+                const { passage, stem } = splitPassageAndStem(q.content);
+                const isPassageExpanded = Boolean(expandedPassages[q._key]);
+                const shouldTruncatePassage = passage.length > 260 && !isPassageExpanded;
+
                 return (
                   <div
                     key={q._key}
-                    style={{
-                      border: `1px solid ${q._selected ? '#bfdbfe' : '#e2e8f0'}`,
-                      borderRadius: '10px',
-                      padding: '14px',
-                      backgroundColor: q._selected ? '#ffffff' : '#f8fafc',
-                      opacity: q._selected ? 1 : 0.65,
-                    }}
+                    className={`ai-modal-draft-card ${q._selected ? 'is-selected' : 'is-unselected'}`}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -501,72 +476,55 @@ export function AiPdfImportModal({
                           type="checkbox"
                           checked={q._selected}
                           onChange={() => toggleSelect(index)}
-                          style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                          aria-label={`Chọn lưu câu ${index + 1}`}
+                          style={{ width: '16px', height: '16px' }}
                         />
                         <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#0f172a' }}>
                           Câu {index + 1}
                         </span>
-                        <span style={{ fontSize: '11.5px', fontWeight: 600, padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#eff6ff', color: '#1d4ed8' }}>
+                        <span className="ai-modal-type-tag">
                           {TYPE_LABELS[q.type] || q.type}
                         </span>
                         {q.source_page && (
                           <span style={{ fontSize: '11.5px', color: '#64748b' }}>Trang {q.source_page}</span>
                         )}
                         {q.needs_media_review && (
-                          <span
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              fontSize: '11.5px',
-                              fontWeight: 600,
-                              padding: '2px 8px',
-                              borderRadius: '9999px',
-                              backgroundColor: '#fef3c7',
-                              color: '#b45309',
-                            }}
-                          >
-                            <FiAlertTriangle size={12} /> Cần bổ sung Ảnh/Audio sau khi lưu
+                          <span className="ai-modal-warn-tag">
+                            <FiAlertTriangle size={12} aria-hidden="true" /> Cần bổ sung Ảnh/Audio sau khi lưu
                           </span>
                         )}
                       </div>
                       <button
                         type="button"
                         onClick={() => setEditingIndex(isEditing ? null : index)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '4px 10px',
-                          borderRadius: '6px',
-                          border: '1px solid #cbd5e1',
-                          backgroundColor: '#ffffff',
-                          fontSize: '12px',
-                          cursor: 'pointer',
-                          color: '#334155',
-                          fontWeight: 500,
-                        }}
+                        className="ai-modal-btn-secondary"
+                        style={{ padding: '4px 10px', fontSize: '12px' }}
                       >
-                        <FiEdit3 size={12} /> {isEditing ? 'Xong' : 'Sửa nhanh'}
+                        <FiEdit3 size={12} aria-hidden="true" /> {isEditing ? 'Xong' : 'Sửa nhanh'}
                       </button>
                     </div>
 
                     {isEditing ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
                         <div>
-                          <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Đề bài (hỗ trợ LaTeX $...$)</label>
+                          <label htmlFor={`draft-content-${index}`} className="ai-modal-field-label" style={{ fontSize: '12px' }}>
+                            Đề bài (hỗ trợ LaTeX $...$)
+                          </label>
                           <textarea
+                            id={`draft-content-${index}`}
                             rows={3}
                             value={q.content}
                             onChange={(e) => updateDraft(index, (item) => ({ ...item, content: e.target.value }))}
-                            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13.5px', marginTop: '4px' }}
+                            className="ai-modal-textarea"
                           />
                           <MathLivePreview content={q.content} compact />
                         </div>
 
                         {q.type === 'mcq' && Array.isArray(q.data?.options) && (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Các lựa chọn & đáp án đúng</label>
+                            <span className="ai-modal-field-label" style={{ fontSize: '12px', marginBottom: 0 }}>
+                              Các lựa chọn và đáp án đúng
+                            </span>
                             {q.data.options.map((opt, optIdx) => {
                               const isCorrect = (q.data.correct_answers || []).includes(opt.id);
                               return (
@@ -574,6 +532,7 @@ export function AiPdfImportModal({
                                   <input
                                     type="checkbox"
                                     checked={isCorrect}
+                                    aria-label={`Đáp án ${opt.id.toUpperCase()} của câu ${index + 1} là đúng`}
                                     onChange={() =>
                                       updateDraft(index, (item) => {
                                         const curr = item.data.correct_answers || [];
@@ -587,6 +546,7 @@ export function AiPdfImportModal({
                                   <span style={{ fontWeight: 700, fontSize: '12px', width: '20px' }}>{opt.id.toUpperCase()}</span>
                                   <input
                                     type="text"
+                                    aria-label={`Nội dung lựa chọn ${opt.id.toUpperCase()} câu ${index + 1}`}
                                     value={opt.text}
                                     onChange={(e) =>
                                       updateDraft(index, (item) => ({
@@ -597,7 +557,8 @@ export function AiPdfImportModal({
                                         },
                                       }))
                                     }
-                                    style={{ flex: 1, padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                                    className="ai-modal-input"
+                                    style={{ flex: 1, padding: '6px 10px' }}
                                   />
                                 </div>
                               );
@@ -606,38 +567,62 @@ export function AiPdfImportModal({
                         )}
 
                         <div>
-                          <label style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Giải thích (tùy chọn)</label>
+                          <label htmlFor={`draft-exp-${index}`} className="ai-modal-field-label" style={{ fontSize: '12px' }}>
+                            Giải thích (tùy chọn)
+                          </label>
                           <textarea
+                            id={`draft-exp-${index}`}
                             rows={2}
                             value={q.explanation || ''}
                             onChange={(e) => updateDraft(index, (item) => ({ ...item, explanation: e.target.value }))}
-                            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', marginTop: '4px' }}
+                            className="ai-modal-textarea"
                           />
                         </div>
                       </div>
                     ) : (
                       <div>
-                        <div style={{ fontSize: '14px', color: '#0f172a', lineHeight: '1.6' }}>
-                          <RichMathContent content={q.content} />
+                        {passage && (
+                          <div className="ai-modal-passage-box">
+                            <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#0066cc', marginBottom: '4px' }}>
+                              Đoạn văn tham khảo
+                            </div>
+                            <RichMathContent
+                              content={shouldTruncatePassage ? `${passage.slice(0, 260)}...` : passage}
+                            />
+                            {passage.length > 260 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedPassages((prev) => ({ ...prev, [q._key]: !prev[q._key] }))
+                                }
+                                style={{
+                                  marginTop: '4px',
+                                  border: 'none',
+                                  background: 'transparent',
+                                  color: '#0066cc',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  padding: 0,
+                                }}
+                              >
+                                {isPassageExpanded ? 'Thu gọn đoạn văn' : 'Xem toàn bộ đoạn văn'}
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <div style={{ fontSize: '14px', color: '#0f172a', lineHeight: '1.6', fontWeight: passage ? 600 : 400 }}>
+                          <RichMathContent content={stem} />
                         </div>
 
                         {q.type === 'mcq' && Array.isArray(q.data?.options) && (
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '6px', marginTop: '8px' }}>
+                          <div className="ai-modal-option-grid">
                             {q.data.options.map((opt) => {
                               const isCorrect = (q.data.correct_answers || []).includes(opt.id);
                               return (
                                 <div
                                   key={opt.id}
-                                  style={{
-                                    padding: '6px 10px',
-                                    borderRadius: '6px',
-                                    border: `1px solid ${isCorrect ? '#86efac' : '#e2e8f0'}`,
-                                    backgroundColor: isCorrect ? '#f0fdf4' : '#f8fafc',
-                                    fontSize: '13px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                  }}
+                                  className={`ai-modal-option-chip${isCorrect ? ' is-correct' : ''}`}
                                 >
                                   <strong style={{ color: isCorrect ? '#16a34a' : '#475569' }}>{opt.id.toUpperCase()}.</strong>
                                   <span>
@@ -669,17 +654,7 @@ export function AiPdfImportModal({
         </div>
 
         {/* Footer */}
-        <div
-          style={{
-            padding: '14px 20px',
-            borderTop: '1px solid #e2e8f0',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            backgroundColor: '#f8fafc',
-            gap: '10px',
-          }}
-        >
+        <div className="ai-modal-footer">
           {step === 'review' ? (
             <button
               type="button"
@@ -688,15 +663,7 @@ export function AiPdfImportModal({
                 setStep('upload');
                 setError('');
               }}
-              style={{
-                padding: '8px 14px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="ai-modal-btn-secondary"
             >
               Chọn PDF khác
             </button>
@@ -709,15 +676,7 @@ export function AiPdfImportModal({
               type="button"
               disabled={parsing || committing}
               onClick={handleClose}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="ai-modal-btn-secondary"
             >
               Đóng
             </button>
@@ -727,22 +686,9 @@ export function AiPdfImportModal({
                 type="button"
                 disabled={parsing || !selectedFile}
                 onClick={handleParse}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '8px 18px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: parsing || !selectedFile ? 'not-allowed' : 'pointer',
-                  opacity: parsing || !selectedFile ? 0.65 : 1,
-                }}
+                className="ai-modal-btn-primary"
               >
-                <FiCpu size={15} />
+                <FiCpu size={15} aria-hidden="true" />
                 {parsing ? 'Đang trích xuất...' : 'Phân tích PDF bằng AI'}
               </button>
             ) : (
@@ -750,22 +696,9 @@ export function AiPdfImportModal({
                 type="button"
                 disabled={committing || selectedCount === 0}
                 onClick={handleCommit}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '8px 18px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: '#16a34a',
-                  color: '#ffffff',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: committing || selectedCount === 0 ? 'not-allowed' : 'pointer',
-                  opacity: committing || selectedCount === 0 ? 0.65 : 1,
-                }}
+                className="ai-modal-btn-primary ai-modal-btn-success"
               >
-                <FiCheck size={15} />
+                <FiCheck size={15} aria-hidden="true" />
                 {committing ? 'Đang lưu...' : `Lưu ${selectedCount} câu hỏi vào Ngân hàng`}
               </button>
             )}

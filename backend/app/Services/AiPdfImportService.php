@@ -61,6 +61,7 @@ class AiPdfImportService
             'detected_subject' => $body['detected_subject'] ?? null,
             'warnings' => $body['warnings'] ?? [],
             'ocr_markdown' => $body['ocr_markdown'] ?? null,
+            'used_model' => $body['used_model'] ?? null,
         ];
     }
 

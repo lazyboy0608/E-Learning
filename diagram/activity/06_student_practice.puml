@@ -1,0 +1,24 @@
+@startuml
+title Biểu đồ hoạt động - Luyện tập trực tuyến
+
+|Học sinh|
+start
+:Chọn bài luyện tập được giao\nhoặc chọn luyện tập ngẫu nhiên theo môn;
+
+|Hệ thống|
+:Lấy danh sách câu hỏi phù hợp;
+:Hiển thị câu hỏi cho học sinh;
+
+|Học sinh|
+repeat
+  :Trả lời câu hỏi và nhấn "Kiểm tra";
+  |Hệ thống|
+  :Chấm điểm câu trả lời ngay lập tức;
+  :Cập nhật tiến độ luyện tập của học sinh;
+  :Hiển thị kết quả đúng/sai và giải thích đáp án;
+repeat while (Còn câu hỏi tiếp theo?) is (Đúng)
+
+|Học sinh|
+:Xem tổng kết quá trình luyện tập;
+stop
+@enduml

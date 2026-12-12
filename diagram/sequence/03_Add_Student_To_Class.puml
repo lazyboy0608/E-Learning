@@ -1,0 +1,59 @@
+@startuml add_student_to_class_sequence
+title Sơ đồ Tuần tự - Giáo viên Thêm Học sinh vào Lớp học (SmartEdu)
+
+actor "Giáo viên" as Teacher
+boundary "ClassDetailScreen" as Screen
+control "ClassController" as Ctrl
+control "ClassService" as Svc
+control "ClassRepository" as ClassRepo
+control "UserRepository" as UserRepo
+entity "ClassModel" as ClassEntity
+entity "User" as UserEntity
+entity "ClassUser" as ClassUserEntity
+database "Database" as DB
+
+Teacher -> Screen: Tìm kiếm học sinh và nhấn "Thêm vào lớp"
+Screen -> Ctrl: Gửi yêu cầu thêm học sinh vào lớp
+Ctrl -> Ctrl: Kiểm tra tính hợp lệ của dữ liệu đầu vào
+
+alt Dữ liệu không hợp lệ
+    Ctrl --> Screen: Phản hồi lỗi dữ liệu
+    Screen -> Screen: Hiển thị thông báo lỗi trên ClassDetailScreen
+else Dữ liệu hợp lệ
+    Ctrl -> Svc: Kiểm tra quyền quản lý lớp học của giáo viên
+    Svc -> ClassRepo: Kiểm tra vai trò quản lý trong lớp
+    ClassRepo -> ClassEntity: Truy vấn thông tin lớp và giáo viên
+    ClassEntity -> DB: Đọc dữ liệu lớp học
+    ClassEntity --> ClassRepo: Trả về thông tin lớp học
+    ClassRepo --> Svc: Trả về kết quả kiểm tra quyền
+
+    alt Giáo viên không có quyền quản lý lớp
+        Svc --> Ctrl: Trả về không có quyền
+        Ctrl --> Screen: Phản hồi từ chối thao tác
+        Screen -> Screen: Hiển thị thông báo không có quyền trên ClassDetailScreen
+    else Có quyền quản lý
+        Svc -> UserRepo: Lấy thông tin tài khoản học sinh
+        UserRepo -> UserEntity: Truy vấn thông tin người dùng
+        UserEntity -> DB: Đọc dữ liệu người dùng
+        UserEntity --> UserRepo: Trả về đối tượng User
+        UserRepo --> Svc: Trả về thông tin tài khoản
+
+        alt Không phải vai trò Học sinh hoặc đã có trong lớp
+            Svc --> Ctrl: Trả về thông báo không hợp lệ
+            Ctrl --> Screen: Phản hồi lỗi nghiệp vụ
+            Screen -> Screen: Hiển thị thông báo tương ứng trên ClassDetailScreen
+        else Hợp lệ để thêm vào lớp
+            Svc -> ClassRepo: Thêm học sinh vào lớp
+            ClassRepo -> ClassUserEntity: Tạo bản ghi thành viên lớp
+            ClassUserEntity -> DB: Lưu bản ghi thành viên mới
+            ClassUserEntity --> ClassRepo: Trả về đối tượng ClassUser
+            ClassRepo --> Svc: Xác nhận thêm thành công
+
+            Svc --> Ctrl: Trả về kết quả thành công
+            Ctrl --> Screen: Phản hồi thêm học sinh thành công
+            Screen -> Screen: Cập nhật danh sách học sinh và hiển thị thông báo trên ClassDetailScreen
+        end
+    end
+end
+
+@enduml

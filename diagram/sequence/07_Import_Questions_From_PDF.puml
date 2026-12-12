@@ -1,0 +1,57 @@
+@startuml import_questions_from_pdf_sequence
+title Sơ đồ Tuần tự - Nhập Câu hỏi Tự động từ Tài liệu PDF (SmartEdu)
+
+actor "Giáo viên / Quản trị viên" as User
+boundary "ImportPdfModalScreen" as Screen
+control "AiQuestionImportController" as Ctrl
+control "AiPdfImportService" as Svc
+control "QuestionRepository" as Repo
+entity "Subject" as SubjectModel
+entity "Question" as QuestionModel
+database "Database" as DB
+
+== Giai đoạn 1: Tải lên và Trích xuất Câu hỏi từ PDF ==
+User -> Screen: Chọn môn học, chế độ đọc tài liệu và tải lên tệp PDF
+Screen -> Ctrl: Gửi yêu cầu phân tích tệp PDF
+Ctrl -> Ctrl: Kiểm tra định dạng và dung lượng tệp
+
+alt Tệp không hợp lệ
+    Ctrl --> Screen: Phản hồi lỗi tệp không hợp lệ
+    Screen -> Screen: Hiển thị cảnh báo lỗi trên ImportPdfModalScreen
+else Tệp hợp lệ
+    Ctrl -> SubjectModel: Lấy tên môn học (nếu có chọn)
+    SubjectModel -> DB: Đọc thông tin môn học
+    SubjectModel --> Ctrl: Trả về tên môn học
+
+    Ctrl -> Svc: parsePdf(tệp PDF, tên môn học, chế độ đọc)
+    Svc -> Svc: Phân tích nội dung tài liệu và trích xuất danh sách câu hỏi
+    alt Dịch vụ phân tích gặp sự cố
+        Svc --> Ctrl: Trả về thông báo lỗi xử lý
+        Ctrl --> Screen: Phản hồi không thể phân tích tệp
+        Screen -> Screen: Hiển thị thông báo lỗi trên ImportPdfModalScreen
+    else Phân tích thành công
+        Svc --> Ctrl: Trả về danh sách câu hỏi nháp
+        Ctrl --> Screen: Phản hồi danh sách câu hỏi để xem trước
+        Screen -> Screen: Hiển thị danh sách câu hỏi nháp trên ImportPdfModalScreen
+    end
+end
+
+== Giai đoạn 2: Rà soát và Lưu Hàng loạt vào Ngân hàng ==
+User -> Screen: Chỉnh sửa hoặc loại bỏ câu hỏi chưa đạt và nhấn "Lưu vào ngân hàng"
+Screen -> Ctrl: Gửi danh sách câu hỏi đã xác nhận
+Ctrl -> Svc: bulkCommitQuestions(danh sách câu hỏi, môn học, người tạo)
+
+loop Với từng câu hỏi hợp lệ
+    Svc -> Svc: Chuẩn hóa cấu trúc câu hỏi và xác định phạm vi
+    Svc -> Repo: create(dữ liệu câu hỏi)
+    Repo -> QuestionModel: Tạo thực thể Question
+    QuestionModel -> DB: Lưu bản ghi câu hỏi mới
+    QuestionModel --> Repo: Trả về đối tượng Question
+    Repo --> Svc: Xác nhận lưu thành công
+end
+
+Svc --> Ctrl: Trả về số lượng câu hỏi đã lưu
+Ctrl --> Screen: Phản hồi lưu hàng loạt thành công
+Screen -> Screen: Đóng hộp thoại và cập nhật danh sách câu hỏi trên QuestionListScreen
+
+@enduml

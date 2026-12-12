@@ -265,7 +265,7 @@ const QuestionListPage = () => {
         isOpen={aiModalOpen}
         onClose={() => setAiModalOpen(false)}
         subjects={subjects}
-        scopeLabel="Ngân hàng câu hỏi giáo viên (scope = class)"
+        scopeLabel="Ngân hàng câu hỏi lớp học"
         onImported={(result) => {
           const created = result?.questions || [];
           if (created.length > 0) {
