@@ -41,6 +41,7 @@ UML.docx
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/minio-data/
 /vendor
 Homestead.json
 Homestead.yaml

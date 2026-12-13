@@ -3,7 +3,7 @@ import { FiCheck, FiX, FiAlertCircle } from 'react-icons/fi';
 import RichMathContent from '../common/math/RichMathContent';
 import QuestionMediaDisplay from '../common/media/QuestionMediaDisplay';
 
-// Styles dùng chung
+// Styles dùng chung (tách riêng borderWidth/borderStyle/borderColor để tránh React reset về currentColor)
 const optionBase = {
   display: 'flex',
   alignItems: 'center',
@@ -12,14 +12,16 @@ const optionBase = {
   textAlign: 'left',
   padding: '12px 16px',
   borderRadius: '10px',
-  border: '1.5px solid #e5e7eb',
+  borderWidth: '1.5px',
+  borderStyle: 'solid',
+  borderColor: '#e5e7eb',
   backgroundColor: '#ffffff',
   cursor: 'pointer',
-  transition: 'all 0.15s',
+  transition: 'border-color 0.15s ease, background-color 0.15s ease',
   marginBottom: '0',
 };
 
-const getOptionStyle = (option, selectedAnswers, showResult, correctAnswers) => {
+const getOptionStyle = (option, selectedAnswers, showResult, correctAnswers, isHovered) => {
   const isSelected = selectedAnswers.includes(option.id);
   const isCorrectOption = correctAnswers.includes(option.id);
 
@@ -27,14 +29,17 @@ const getOptionStyle = (option, selectedAnswers, showResult, correctAnswers) => 
     if (isSelected) {
       return { ...optionBase, borderColor: '#2563eb', backgroundColor: '#eff6ff' };
     }
-    return { ...optionBase };
+    if (isHovered) {
+      return { ...optionBase, borderColor: '#93c5fd', backgroundColor: '#f8faff' };
+    }
+    return { ...optionBase, borderColor: '#e5e7eb', backgroundColor: '#ffffff' };
   }
 
   // showResult mode
   if (isCorrectOption && isSelected) return { ...optionBase, borderColor: '#16a34a', backgroundColor: '#f0fdf4' };
   if (!isCorrectOption && isSelected) return { ...optionBase, borderColor: '#dc2626', backgroundColor: '#fef2f2' };
   if (isCorrectOption && !isSelected) return { ...optionBase, borderColor: '#d97706', backgroundColor: '#fffbeb' };
-  return { ...optionBase, opacity: 0.6 };
+  return { ...optionBase, borderColor: '#e5e7eb', backgroundColor: '#ffffff', opacity: 0.6 };
 };
 
 const getCircleStyle = (option, selectedAnswers, showResult, correctAnswers) => {
@@ -70,8 +75,9 @@ export function McqQuestion({ question, onAnswer, answer = null, showResult = fa
     setPrevAnswer(answer);
     setSelectedAnswers(Array.isArray(answer) ? answer : (answer ? [answer] : []));
   }
+  const [hoveredOptionId, setHoveredOptionId] = useState(null);
   const { options = [], correct_answers: correctAnswers = [] } = question.data || {};
-  const isMultiple = correctAnswers.length > 1;
+  const isMultiple = Boolean(question.data?.is_multiple) || correctAnswers.length > 1;
 
   const handleToggle = (optionId) => {
     if (showResult) return;
@@ -134,21 +140,16 @@ export function McqQuestion({ question, onAnswer, answer = null, showResult = fa
           const displayLabel = String.fromCharCode(65 + index);
           return (
             <button
-              key={option.id}
+              type="button"
+              key={`${question.id}-${option.id}`}
               onClick={() => handleToggle(option.id)}
               disabled={showResult}
-              style={getOptionStyle(option, selectedAnswers, showResult, correctAnswers)}
-              onMouseEnter={e => {
-                if (!showResult && !selectedAnswers.includes(option.id)) {
-                  e.currentTarget.style.borderColor = '#93c5fd';
-                  e.currentTarget.style.backgroundColor = '#f8faff';
-                }
+              style={getOptionStyle(option, selectedAnswers, showResult, correctAnswers, hoveredOptionId === option.id)}
+              onMouseEnter={() => {
+                if (!showResult) setHoveredOptionId(option.id);
               }}
-              onMouseLeave={e => {
-                if (!showResult && !selectedAnswers.includes(option.id)) {
-                  e.currentTarget.style.borderColor = '#e5e7eb';
-                  e.currentTarget.style.backgroundColor = '#ffffff';
-                }
+              onMouseLeave={() => {
+                setHoveredOptionId((prev) => (prev === option.id ? null : prev));
               }}
             >
               <span style={getCircleStyle(option, selectedAnswers, showResult, correctAnswers)}>

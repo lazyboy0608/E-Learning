@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { McqQuestion } from "./McqQuestion";
 import { FillBlankQuestion } from "./FillBlankQuestion";
 import { MatchingQuestion } from "./MatchingQuestion";
@@ -19,12 +19,18 @@ export function QuestionRenderer({
   result = null,
   userAnswer = null,
 }) {
-  const [answer, setAnswer] = useState(initialAnswer ?? userAnswer ?? null);
-  const QuestionComponent = questionComponents[question.type];
+  const resolvedIncoming = initialAnswer ?? userAnswer ?? null;
+  const [answer, setAnswer] = useState(resolvedIncoming);
+  const [prevIncoming, setPrevIncoming] = useState(resolvedIncoming);
+  const [prevQuestionId, setPrevQuestionId] = useState(question?.id);
 
-  useEffect(() => {
-    setAnswer(initialAnswer ?? userAnswer ?? null);
-  }, [initialAnswer, userAnswer]);
+  if (resolvedIncoming !== prevIncoming || question?.id !== prevQuestionId) {
+    setPrevIncoming(resolvedIncoming);
+    setPrevQuestionId(question?.id);
+    setAnswer(resolvedIncoming);
+  }
+
+  const QuestionComponent = questionComponents[question.type];
 
   const handleAnswer = (newAnswer) => {
     setAnswer(newAnswer);
@@ -48,6 +54,7 @@ export function QuestionRenderer({
 
   return (
     <QuestionComponent
+      key={question.id}
       question={question}
       onAnswer={handleAnswer}
       answer={answer}

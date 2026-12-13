@@ -819,6 +819,23 @@ class TestService
                     }
                 }
                 $data['options'] = $options;
+                $rawCorrect = $data['correct_answers'] ?? [];
+                $data['is_multiple'] = is_array($rawCorrect) && count($rawCorrect) > 1;
+                unset($data['correct_answers'], $data['correct_answer']);
+            } elseif ($question->type === 'fill_blank') {
+                unset($data['correct_answers']);
+            } elseif ($question->type === 'matching') {
+                unset($data['correct_matches']);
+            } elseif ($question->type === 'table_fill') {
+                unset($data['correct_answers'], $data['right_column']);
+                if (isset($data['rows']) && is_array($data['rows'])) {
+                    $data['rows'] = array_map(function ($row) {
+                        if (is_array($row) && count($row) > 1) {
+                            $row[count($row) - 1] = '';
+                        }
+                        return $row;
+                    }, $data['rows']);
+                }
             }
 
             return [
